@@ -149,6 +149,7 @@
   /* caminho reserva (MQTT): mesma copia do assets/tv.js */
   /* MQTT-RESERVA-INICIO */
   var BROKERS_RESERVA = [
+    "wss://broker-cn.emqx.io:8084/mqtt",
     "wss://broker.emqx.io:8084/mqtt",
     "wss://broker.hivemq.com:8884/mqtt",
     "wss://test.mosquitto.org:8081/mqtt"
@@ -408,7 +409,8 @@
 
   function atualizarStatus() {
     if (conectado) {
-      porStatus("✅ Conectado à TV", true);
+      porStatus("✅ Conectado à TV" +
+        (canalConectado ? " (canal " + canalConectado + ")" : ""), true);
       status.classList.remove("erro");
       aviso.hidden = true;
       return;

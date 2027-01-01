@@ -617,7 +617,8 @@
     var fase, texto;
     if (celularConectado) {
       fase = "conectado";
-      texto = "✓ Celular conectado! Pode fechar e jogar.";
+      texto = "✓ Celular conectado! Pode fechar e jogar." +
+        (canalCelular ? " (canal " + canalCelular + ")" : "");
     } else if (peerEstado === "pronto" || mqttEstado === "pronto") {
       fase = "aguardando";
       texto = "Esperando o celular conectar…";
@@ -825,6 +826,7 @@
      deste bloco fica no controle.html — mexer nos dois. */
   /* MQTT-RESERVA-INICIO */
   var BROKERS_RESERVA = [
+    "wss://broker-cn.emqx.io:8084/mqtt",
     "wss://broker.emqx.io:8084/mqtt",
     "wss://broker.hivemq.com:8884/mqtt",
     "wss://test.mosquitto.org:8081/mqtt"
