@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jogos na TV</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:"Comic Sans MS","Chalkboard SE","Segoe UI Rounded",Verdana,sans-serif;
+    background:linear-gradient(160deg,#3b1d8f 0%,#6d28d9 45%,#db2777 100%);
+    color:#fff;display:flex;flex-direction:column;align-items:center;
+    padding:2.2vh 3vw 2.6vh;position:relative;
+  }
+  /* estrelinhas de fundo */
+  .ceu{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  .estrela{position:absolute;color:#ffe066;opacity:.75;animation:piscar 2.4s ease-in-out infinite}
+  @keyframes piscar{0%,100%{opacity:.25;transform:scale(.8) rotate(0deg)}50%{opacity:.95;transform:scale(1.25) rotate(20deg)}}
+  .bolha{position:absolute;border-radius:50%;opacity:.16;animation:subir linear infinite}
+  @keyframes subir{from{transform:translateY(12vh)}to{transform:translateY(-115vh)}}
+
+  header{text-align:center;z-index:2;margin-bottom:1.6vh}
+  h1{
+    font-size:clamp(44px,8.5vh,104px);line-height:1;letter-spacing:1px;
+    text-shadow:0 4px 0 #7c2d12,0 8px 22px rgba(0,0,0,.45);
+  }
+  h1 .c1{color:#ffe066}h1 .c2{color:#7bf1a8}h1 .c3{color:#6ee7ff}h1 .c4{color:#ffb3d9}
+  .subtitulo{
+    margin-top:.8vh;font-size:clamp(18px,3.1vh,34px);font-weight:bold;color:#fff7d6;
+    text-shadow:0 2px 8px rgba(0,0,0,.5);
+  }
+  .setas{display:inline-block;animation:balancar 1.6s ease-in-out infinite}
+  @keyframes balancar{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
+
+  main{
+    z-index:2;flex:1;width:100%;max-width:1720px;
+    display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;
+    gap:2.2vh 1.6vw;min-height:0;
+  }
+  .cartao{
+    border:none;cursor:pointer;font-family:inherit;color:#fff;text-align:center;
+    border-radius:28px;padding:1.6vh 1vw 1.4vh;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6vh;
+    box-shadow:0 10px 0 rgba(0,0,0,.28),0 18px 34px rgba(0,0,0,.35);
+    outline:none;position:relative;
+    transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+    filter:saturate(.92) brightness(.94);
+  }
+  .cartao .icone{font-size:clamp(44px,9.5vh,110px);line-height:1.05;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+  .cartao .nome{font-size:clamp(24px,4.3vh,50px);font-weight:900;line-height:1.08;text-shadow:0 3px 0 rgba(0,0,0,.3)}
+  .cartao .descricao{font-size:clamp(15px,2.45vh,27px);font-weight:bold;opacity:.95;line-height:1.15}
+  .cartao.foco{
+    transform:scale(1.07) rotate(-.6deg);z-index:3;filter:saturate(1.15) brightness(1.08);
+    box-shadow:0 0 0 7px #fff,0 0 0 15px #ffd60a,0 0 46px 14px rgba(255,214,10,.85),0 22px 40px rgba(0,0,0,.45);
+  }
+  .cartao.foco .icone{animation:pular .55s ease-in-out infinite alternate}
+  @keyframes pular{from{transform:translateY(0) scale(1)}to{transform:translateY(-1.2vh) scale(1.12) rotate(4deg)}}
+  .cartao.escolhido{animation:comemorar .5s ease-in-out 2}
+  @keyframes comemorar{0%,100%{transform:scale(1.07)}50%{transform:scale(1.18) rotate(2deg)}}
+
+  .g1{background:linear-gradient(150deg,#f59e0b,#ef4444)}
+  .g2{background:linear-gradient(150deg,#06b6d4,#3b82f6)}
+  .g3{background:linear-gradient(150deg,#22c55e,#0d9488)}
+  .g4{background:linear-gradient(150deg,#8b5cf6,#6d28d9)}
+  .g5{background:linear-gradient(150deg,#ec4899,#be185d)}
+  .g6{background:linear-gradient(150deg,#f97316,#db2777)}
+  .g7{background:linear-gradient(150deg,#38bdf8,#2563eb)}
+  .g8{background:linear-gradient(150deg,#475569,#1e293b)}
+
+  footer{
+    z-index:2;margin-top:1.8vh;font-size:clamp(16px,2.7vh,30px);font-weight:bold;
+    background:rgba(0,0,0,.32);border:3px solid rgba(255,255,255,.35);
+    padding:.9vh 2.2vw;border-radius:999px;text-shadow:0 2px 6px rgba(0,0,0,.6);
+    white-space:nowrap;
+  }
+  .confete{position:absolute;top:-4vh;z-index:5;pointer-events:none;border-radius:3px;animation:cair linear forwards}
+  @keyframes cair{to{transform:translateY(112vh) rotate(720deg)}}
+
+  @media (max-aspect-ratio:1/1){
+    main{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(4,1fr)}
+    footer{white-space:normal;text-align:center}
+  }
+</style>
+</head>
+<body>
+<div class="ceu" id="ceu" aria-hidden="true"></div>
+
+<header>
+  <h1><span class="c1">🎈 Jogos</span> <span class="c2">na</span> <span class="c3">TV</span> <span class="c4">🎉</span></h1>
+  <div class="subtitulo"><span class="setas">⬅️ ⬆️ ⬇️ ➡️</span> Escolha um jogo com as setinhas e aperte <b>OK</b>!</div>
+</header>
+
+<main id="menu" role="menu" aria-label="Escolha um jogo">
+  <button class="cartao g1" data-nome="O Mestre Mandou" data-url="mestre-mandou.html">
+    <span class="icone">👑</span><span class="nome">O Mestre Mandou</span>
+    <span class="descricao">Obedeça só o mestre!</span>
+  </button>
+  <button class="cartao g2" data-nome="Pega a Cor" data-url="pega-a-cor.html">
+    <span class="icone">🎨</span><span class="nome">Pega a Cor</span>
+    <span class="descricao">Corra e toque na cor!</span>
+  </button>
+  <button class="cartao g3" data-nome="Desafio do Corpo" data-url="desafio-do-corpo.html">
+    <span class="icone">🤸</span><span class="nome">Desafio do Corpo</span>
+    <span class="descricao">Mão no joelho, pula, gira!</span>
+  </button>
+  <button class="cartao g4" data-nome="Quiz Bíblico" data-url="quiz-biblico.html">
+    <span class="icone">📖</span><span class="nome">Quiz Bíblico</span>
+    <span class="descricao">Perguntas da Bíblia!</span>
+  </button>
+  <button class="cartao g5" data-nome="Mímica" data-url="mimica.html">
+    <span class="icone">🤫</span><span class="nome">Mímica</span>
+    <span class="descricao">Imite sem falar!</span>
+  </button>
+  <button class="cartao g6" data-nome="Memória de Cores" data-url="memoria.html">
+    <span class="icone">🧠</span><span class="nome">Memória de Cores</span>
+    <span class="descricao">Repita a sequência!</span>
+  </button>
+  <button class="cartao g7" data-nome="Estátua" data-url="estatua.html">
+    <span class="icone">🧊</span><span class="nome">Estátua</span>
+    <span class="descricao">A música parou? Congela!</span>
+  </button>
+  <button class="cartao g8" id="btnSom" data-nome="Som ligado" aria-pressed="true">
+    <span class="icone" id="iconeSom">🔊</span><span class="nome" id="nomeSom">Som: ligado</span>
+    <span class="descricao">Aperte OK para desligar</span>
+  </button>
+</main>
+
+<footer>🎮 Use as setinhas do controle remoto e aperte OK para brincar! 🎮</footer>
+
+<script>
+(function(){
+  "use strict";
+  var cartoes = Array.prototype.slice.call(document.querySelectorAll(".cartao"));
+  var btnSom = document.getElementById("btnSom");
+  var iconeSom = document.getElementById("iconeSom");
+  var nomeSom = document.getElementById("nomeSom");
+  var indice = 0, somLigado = true, jaInteragiu = false, abrindo = false;
+
+  /* ---------- fundo festivo ---------- */
+  var ceu = document.getElementById("ceu"), i, el;
+  for (i = 0; i < 42; i++) {
+    el = document.createElement("span"); el.className = "estrela"; el.textContent = "★";
+    el.style.left = (Math.random()*98) + "%"; el.style.top = (Math.random()*94) + "%";
+    el.style.fontSize = (12 + Math.random()*26) + "px";
+    el.style.animationDelay = (Math.random()*2.4) + "s";
+    ceu.appendChild(el);
+  }
+  var coresBolha = ["#ffe066","#7bf1a8","#6ee7ff","#ffb3d9","#ffffff"];
+  for (i = 0; i < 14; i++) {
+    el = document.createElement("span"); el.className = "bolha";
+    var tam = 26 + Math.random()*80;
+    el.style.width = el.style.height = tam + "px";
+    el.style.left = (Math.random()*96) + "%"; el.style.top = (88 + Math.random()*14) + "%";
+    el.style.background = coresBolha[i % coresBolha.length];
+    el.style.animationDuration = (13 + Math.random()*14) + "s";
+    el.style.animationDelay = (-Math.random()*16) + "s";
+    ceu.appendChild(el);
+  }
+
+  /* ---------- voz pt-BR ---------- */
+  function falar(texto) {
+    if (!somLigado || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(texto);
+      u.lang = "pt-BR"; u.rate = 0.98; u.pitch = 1.12;
+      var vozes = window.speechSynthesis.getVoices() || [];
+      for (var j = 0; j < vozes.length; j++) {
+        if (/^pt[-_]BR/i.test(vozes[j].lang)) { u.voice = vozes[j]; break; }
+      }
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* sem voz na TV: segue só com texto */ }
+  }
+
+  /* ---------- sons sintetizados (Web Audio) ---------- */
+  var ctx = null, ganhoMusica = null, timerMusica = null, passoMusica = 0;
+  function garantirAudio() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return true; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      ctx = new AC();
+      ganhoMusica = ctx.createGain(); ganhoMusica.gain.value = 0.16;
+      ganhoMusica.connect(ctx.destination);
+      return true;
+    } catch (e) { return false; }
+  }
+  function tom(freq, quando, dur, tipo, vol, destino) {
+    if (!ctx) return;
+    var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + quando;
+    o.type = tipo || "sine"; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.18, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(destino || ctx.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function somMover()    { if (somLigado && garantirAudio()) tom(660, 0, 0.12, "triangle", 0.16); }
+  function somConfirmar(){
+    if (!somLigado || !garantirAudio()) return;
+    [523.25, 659.25, 783.99, 1046.5].forEach(function(f, n){ tom(f, n*0.09, 0.28, "triangle", 0.2); });
+  }
+  /* musiquinha infantil em loop: melodia alegre + baixinho */
+  var MELODIA = [523.25,659.25,783.99,659.25, 880,783.99,659.25,587.33,
+                 523.25,659.25,783.99,1046.5, 880,783.99,659.25,0,
+                 698.46,880,1046.5,880, 783.99,659.25,587.33,659.25,
+                 523.25,587.33,659.25,587.33, 523.25,0,0,0];
+  var BAIXO   = [130.81,0,196,0, 174.61,0,196,0, 130.81,0,196,0, 174.61,0,196,0,
+                 146.83,0,220,0, 196,0,164.81,0, 130.81,0,196,0, 130.81,0,0,0];
+  function tocarPasso() {
+    if (!ctx || !somLigado) return;
+    var n = passoMusica % MELODIA.length;
+    if (MELODIA[n]) tom(MELODIA[n], 0, 0.34, "triangle", 0.5, ganhoMusica);
+    if (BAIXO[n])   tom(BAIXO[n],   0, 0.4,  "sine",     0.55, ganhoMusica);
+    passoMusica++;
+  }
+  function iniciarMusica() {
+    if (!somLigado || !garantirAudio() || timerMusica) return;
+    tocarPasso();
+    timerMusica = setInterval(tocarPasso, 300);
+  }
+  function pararMusica() {
+    if (timerMusica) { clearInterval(timerMusica); timerMusica = null; }
+  }
+
+  /* ---------- confetes ---------- */
+  function confetes() {
+    var cores = ["#ffe066","#7bf1a8","#6ee7ff","#ffb3d9","#ff8fa3","#c4b5fd"];
+    for (var k = 0; k < 46; k++) {
+      var c = document.createElement("span"); c.className = "confete";
+      c.style.left = (Math.random()*98) + "%";
+      c.style.width = (8 + Math.random()*9) + "px";
+      c.style.height = (12 + Math.random()*12) + "px";
+      c.style.background = cores[k % cores.length];
+      c.style.animationDuration = (1.1 + Math.random()*1.1) + "s";
+      document.body.appendChild(c);
+      (function(no){ setTimeout(function(){ no.remove(); }, 2400); })(c);
+    }
+  }
+
+  /* ---------- foco / navegação ---------- */
+  function colunas() { return window.innerWidth >= window.innerHeight ? 4 : 2; }
+  function focar(novo, falarNome) {
+    indice = (novo + cartoes.length) % cartoes.length;
+    cartoes.forEach(function(c, n){ c.classList.toggle("foco", n === indice); });
+    try { cartoes[indice].focus({ preventScroll: true }); } catch (e) { cartoes[indice].focus(); }
+    if (falarNome) falar(cartoes[indice].dataset.nome);
+  }
+  function mover(dx, dy, falarNome) {
+    var cols = colunas(), linhas = Math.ceil(cartoes.length / cols);
+    var col = indice % cols, lin = Math.floor(indice / cols);
+    col = (col + dx + cols) % cols;
+    lin = (lin + dy + linhas) % linhas;
+    var novo = Math.min(lin * cols + col, cartoes.length - 1);
+    somMover();
+    focar(novo, falarNome !== false);
+  }
+
+  function alternarSom() {
+    somLigado = !somLigado;
+    btnSom.setAttribute("aria-pressed", String(somLigado));
+    iconeSom.textContent = somLigado ? "🔊" : "🔇";
+    nomeSom.textContent = somLigado ? "Som: ligado" : "Som: desligado";
+    btnSom.dataset.nome = somLigado ? "Som ligado" : "Som desligado";
+    btnSom.querySelector(".descricao").textContent =
+      somLigado ? "Aperte OK para desligar" : "Aperte OK para ligar";
+    if (somLigado) { iniciarMusica(); somConfirmar(); falar("Som ligado!"); }
+    else {
+      pararMusica();
+      if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    }
+  }
+
+  function escolher() {
+    if (abrindo) return;
+    var cartao = cartoes[indice];
+    if (cartao === btnSom) { alternarSom(); return; }
+    abrindo = true;
+    somConfirmar(); confetes();
+    cartao.classList.add("escolhido");
+    falar("Você escolheu " + cartao.dataset.nome + "!");
+    setTimeout(function(){ window.location.href = cartao.dataset.url; }, 1250);
+  }
+
+  /* primeira interação: libera áudio/voz e dá as boas-vindas */
+  function primeiraInteracao() {
+    if (jaInteragiu) return false;
+    jaInteragiu = true;
+    garantirAudio(); iniciarMusica();
+    falar("Escolha um jogo com as setinhas e aperte OK!");
+    return true;
+  }
+
+  document.addEventListener("keydown", function(e) {
+    var tecla = e.key;
+    var eraPrimeira = primeiraInteracao();
+    switch (tecla) {
+      case "ArrowLeft":  e.preventDefault(); if (eraPrimeira) { somMover(); focar(indice - 1 < 0 ? cartoes.length - 1 : indice - 1, false); } else mover(-1, 0); break;
+      case "ArrowRight": e.preventDefault(); if (eraPrimeira) { somMover(); focar(indice + 1, false); } else mover(1, 0); break;
+      case "ArrowUp":    e.preventDefault(); mover(0, -1, !eraPrimeira); break;
+      case "ArrowDown":  e.preventDefault(); mover(0, 1, !eraPrimeira); break;
+      case "Enter": case " ": case "OK":
+        e.preventDefault(); escolher(); break;
+    }
+  });
+
+  cartoes.forEach(function(cartao, n) {
+    cartao.addEventListener("mouseenter", function() {
+      if (!jaInteragiu || abrindo || n === indice) return;
+      somMover(); focar(n, true);
+    });
+    cartao.addEventListener("click", function() {
+      primeiraInteracao();
+      indice = n;
+      cartoes.forEach(function(c, m){ c.classList.toggle("foco", m === indice); });
+      escolher();
+    });
+  });
+
+  if ("speechSynthesis" in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+    window.speechSynthesis.onvoiceschanged = function(){ /* vozes carregadas */ };
+  }
+
+  focar(0, false);
+})();
+</script>
+</body>
+</html>
