@@ -486,13 +486,20 @@
   window.addEventListener("keydown", function (e) {
     var codigo = e.keyCode || e.which || 0;
     var k = e.key || "";
+    /* numeros do controle tambem navegam (pedido do usuario: na LG
+       dele as setas so movem o cursor do navegador): 4 esquerda,
+       2 cima, 8 baixo, 6 direita, 5 confirma igual ao OK */
     var dir = { ArrowRight: "right", Right: "right",
                 ArrowLeft: "left", Left: "left",
                 ArrowDown: "down", Down: "down",
-                ArrowUp: "up", Up: "up" }[k] ||
-              { 39: "right", 37: "left", 40: "down", 38: "up" }[codigo];
-    var ehOk = k === "Enter" || k === " " || k === "Spacebar" ||
-               codigo === 13 || codigo === 32;
+                ArrowUp: "up", Up: "up",
+                "4": "left", "2": "up", "8": "down", "6": "right" }[k] ||
+              { 39: "right", 37: "left", 40: "down", 38: "up",
+                52: "left", 100: "left", 50: "up", 98: "up",
+                56: "down", 104: "down", 54: "right", 102: "right" }[codigo];
+    var ehOk = k === "Enter" || k === " " || k === "Spacebar" || k === "5" ||
+               codigo === 13 || codigo === 32 ||
+               codigo === 53 || codigo === 101;
     var ehVoltar = k === "Escape" || k === "BrowserBack" || k === "GoBack" ||
                    codigo === 461 || codigo === 10009 ||
                    codigo === 27 || codigo === 8;
