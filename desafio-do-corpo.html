@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desafio do Corpo — Jogos na TV</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:"Comic Sans MS","Chalkboard SE","Segoe UI Rounded",system-ui,Arial,sans-serif;
+    background:linear-gradient(135deg,#1a237e 0%,#6a1b9a 45%,#c2185b 100%);
+    color:#fff;text-align:center;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:2vh 3vw;user-select:none;-webkit-user-select:none;
+  }
+  /* bolinhas decorativas de fundo (CSS puro) */
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.25;
+    background:
+      radial-gradient(circle at 8% 12%,#ffeb3b 0 34px,transparent 35px),
+      radial-gradient(circle at 92% 18%,#00e5ff 0 44px,transparent 45px),
+      radial-gradient(circle at 14% 88%,#69f0ae 0 40px,transparent 41px),
+      radial-gradient(circle at 88% 84%,#ff9100 0 30px,transparent 31px),
+      radial-gradient(circle at 50% 6%,#ff4081 0 22px,transparent 23px);}
+  .tela{display:none;width:100%;max-width:1500px;position:relative;z-index:1}
+  .tela.ativa{display:block;animation:entra .45s ease}
+  @keyframes entra{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+  h1{font-size:clamp(44px,8.5vw,118px);line-height:1.05;letter-spacing:1px;
+     text-shadow:0 6px 0 rgba(0,0,0,.35),0 0 42px rgba(255,235,59,.55);color:#ffeb3b}
+  h1 .azul{color:#40c4ff} h1 .rosa{color:#ff80ab}
+  .sub{font-size:clamp(24px,3.6vw,48px);margin-top:1.6vh;font-weight:bold;
+       text-shadow:0 3px 0 rgba(0,0,0,.4)}
+  .instrucoes{font-size:clamp(22px,3.1vw,42px);line-height:1.45;margin:2.4vh auto 0;max-width:1150px;
+    background:rgba(0,0,0,.32);border:4px solid rgba(255,255,255,.55);border-radius:28px;padding:2.2vh 3vw}
+  .instrucoes b{color:#ffeb3b}
+  .botoes{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin-top:3.4vh}
+  button{
+    font-family:inherit;font-weight:bold;cursor:pointer;color:#1a237e;background:#ffeb3b;
+    font-size:clamp(24px,3.4vw,44px);padding:.55em 1.15em;border:6px solid #fff;border-radius:999px;
+    box-shadow:0 8px 0 rgba(0,0,0,.4);outline:none;transition:transform .12s,background .12s;
+  }
+  button.secundario{background:#40c4ff;color:#062a3a}
+  button.voltar{background:#fff;color:#6a1b9a}
+  /* foco bem visível para o controle remoto */
+  button:focus,button.focado{
+    background:#69f0ae!important;color:#06351c!important;
+    transform:scale(1.14);border-color:#ffeb3b;
+    box-shadow:0 0 0 8px #ff4081,0 12px 0 rgba(0,0,0,.45);
+  }
+  .dica{margin-top:2.6vh;font-size:clamp(18px,2.2vw,30px);opacity:.95;font-weight:bold}
+  /* ---------- personagem animado (CSS puro) ---------- */
+  .palco{height:30vh;min-height:190px;display:flex;align-items:flex-end;justify-content:center;margin-top:1vh}
+  .boneco{position:relative;width:150px;height:230px;animation:pula 1s ease-in-out infinite}
+  @keyframes pula{0%,100%{transform:translateY(0)}50%{transform:translateY(-26px)}}
+  .cabeca{position:absolute;left:50%;top:0;transform:translateX(-50%);width:78px;height:78px;
+    background:#ffd54f;border:6px solid #fff;border-radius:50%;z-index:3}
+  .cabeca::before,.cabeca::after{content:"";position:absolute;top:26px;width:11px;height:11px;background:#263238;border-radius:50%}
+  .cabeca::before{left:17px}.cabeca::after{right:17px}
+  .boca{position:absolute;left:50%;top:42px;transform:translateX(-50%);width:30px;height:16px;
+    border:5px solid #263238;border-top:none;border-radius:0 0 30px 30px}
+  .corpo{position:absolute;left:50%;top:72px;transform:translateX(-50%);width:64px;height:82px;
+    background:#00b0ff;border:6px solid #fff;border-radius:26px;z-index:2}
+  .braco{position:absolute;top:82px;width:22px;height:88px;background:#ff4081;border:5px solid #fff;
+    border-radius:14px;z-index:1;transform-origin:top center}
+  .braco.esq{left:14px;animation:bracoE 1s ease-in-out infinite}
+  .braco.dir{right:14px;animation:bracoD 1s ease-in-out infinite}
+  @keyframes bracoE{0%,100%{transform:rotate(38deg)}50%{transform:rotate(150deg)}}
+  @keyframes bracoD{0%,100%{transform:rotate(-150deg)}50%{transform:rotate(-38deg)}}
+  .perna{position:absolute;top:148px;width:24px;height:78px;background:#7c4dff;border:5px solid #fff;
+    border-radius:14px;transform-origin:top center}
+  .perna.esq{left:38px;animation:pernaE 1s ease-in-out infinite}
+  .perna.dir{right:38px;animation:pernaD 1s ease-in-out infinite}
+  @keyframes pernaE{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-8deg)}}
+  @keyframes pernaD{0%,100%{transform:rotate(8deg)}50%{transform:rotate(-16deg)}}
+  .sombra{width:150px;height:22px;margin:-8px auto 0;background:rgba(0,0,0,.35);border-radius:50%;
+    animation:sombra 1s ease-in-out infinite}
+  @keyframes sombra{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.72)}}
+  /* ---------- jogo ---------- */
+  .placar{font-size:clamp(22px,3vw,40px);font-weight:bold;background:rgba(0,0,0,.35);
+    display:inline-block;padding:.25em 1em;border-radius:999px;border:3px solid rgba(255,255,255,.6)}
+  .comando{font-size:clamp(46px,8vw,116px);line-height:1.12;font-weight:bold;color:#fff;
+    margin:2.2vh auto 0;max-width:1400px;text-shadow:0 7px 0 rgba(0,0,0,.4)}
+  .comando .destaque{color:#ffeb3b}
+  .emoji{font-size:clamp(56px,9vw,130px);line-height:1.15;animation:balanca 1.1s ease-in-out infinite}
+  @keyframes balanca{0%,100%{transform:rotate(-6deg) scale(1)}50%{transform:rotate(6deg) scale(1.1)}}
+  .segure{font-size:clamp(24px,3.4vw,46px);font-weight:bold;color:#69f0ae;margin-top:1.4vh;
+    text-shadow:0 3px 0 rgba(0,0,0,.4)}
+  /* ---------- contagem regressiva ---------- */
+  #tela-contagem .numero{font-size:clamp(160px,34vw,460px);font-weight:bold;line-height:1;color:#ffeb3b;
+    text-shadow:0 14px 0 rgba(0,0,0,.4),0 0 90px rgba(255,64,129,.8)}
+  #tela-contagem .numero.pop{animation:pop .68s ease}
+  @keyframes pop{0%{transform:scale(.4);opacity:0}45%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}
+  #tela-contagem .prepara{font-size:clamp(34px,5.5vw,76px);font-weight:bold}
+  .confete{position:fixed;top:-4vh;width:16px;height:26px;z-index:5;pointer-events:none;border-radius:4px;
+    animation:cai linear forwards}
+  @keyframes cai{to{transform:translateY(112vh) rotate(720deg)}}
+  @media (max-height:560px){.palco{display:none}.instrucoes{font-size:22px}}
+</style>
+</head>
+<body>
+
+<!-- ============ TELA INICIAL / INSTRUÇÕES ============ -->
+<section id="tela-inicio" class="tela ativa">
+  <h1>DESAFIO<br><span class="azul">DO</span> <span class="rosa">CORPO</span> 🤸</h1>
+  <div class="palco" aria-hidden="true">
+    <div>
+      <div class="boneco">
+        <div class="braco esq"></div><div class="braco dir"></div>
+        <div class="cabeca"><div class="boca"></div></div>
+        <div class="corpo"></div>
+        <div class="perna esq"></div><div class="perna dir"></div>
+      </div>
+      <div class="sombra"></div>
+    </div>
+  </div>
+  <p class="instrucoes">
+    A TV vai <b>falar um desafio</b> para o corpo!<br>
+    Todo mundo faz junto e <b>segura a pose</b> 🙌<br>
+    Quando estiverem prontos, o adulto aperta <b>OK</b> para o próximo.
+  </p>
+  <div class="botoes">
+    <button id="btn-comecar" type="button">▶ COMEÇAR</button>
+    <button id="btn-som-inicio" class="secundario" type="button">🔊 Som: ligado</button>
+    <button class="voltar" type="button" data-voltar>⬅ Voltar ao menu</button>
+  </div>
+  <p class="dica">Use as setas do controle para escolher e o OK para confirmar</p>
+</section>
+
+<!-- ============ CONTAGEM REGRESSIVA ============ -->
+<section id="tela-contagem" class="tela">
+  <p class="prepara">Preparem-se… 👀</p>
+  <div id="numero-contagem" class="numero">3</div>
+</section>
+
+<!-- ============ JOGO ============ -->
+<section id="tela-jogo" class="tela">
+  <div class="placar" id="placar">Desafio 1</div>
+  <div class="emoji" id="emoji-comando">🤸</div>
+  <p class="comando" id="texto-comando">Mão no joelho!</p>
+  <p class="segure" id="texto-segure">Segurem a pose… 1, 2, 3! 🎉</p>
+  <div class="botoes">
+    <button id="btn-proximo" type="button">OK ▶ Próximo desafio</button>
+    <button id="btn-repetir" class="secundario" type="button">🔁 Ouvir de novo</button>
+    <button id="btn-som-jogo" class="secundario" type="button">🔊 Som: ligado</button>
+    <button class="voltar" type="button" data-voltar>⬅ Voltar ao menu</button>
+  </div>
+  <p class="dica">Setas escolhem • OK confirma • Voltar/ESC sai para o menu</p>
+</section>
+
+<script>
+"use strict";
+/* ================= COMANDOS (36) =================
+   t = texto na tela | f = texto falado | e = desenho grande */
+var COMANDOS = [
+  {t:"Mão no <span class='destaque'>joelho</span>!",            f:"Mão no joelho!",                                  e:"🦵"},
+  {t:"Cotovelo no <span class='destaque'>nariz</span>!",         f:"Cotovelo no nariz!",                              e:"👃"},
+  {t:"Mão na <span class='destaque'>orelha contrária</span>!",   f:"Mão na orelha contrária! A mão direita na orelha esquerda!", e:"👂"},
+  {t:"Pular num <span class='destaque'>pé só</span>!",           f:"Pular num pé só! Um, dois, três, quatro, cinco!", e:"🦶"},
+  {t:"Mão na <span class='destaque'>cabeça</span> e girar!",     f:"Mão na cabeça e girar bem devagarinho!",          e:"🙆"},
+  {t:"Tocar os <span class='destaque'>dedos dos pés</span>!",    f:"Tocar os dedos dos pés, sem dobrar o joelho!",    e:"🧦"},
+  {t:"Braços bem <span class='destaque'>abertos</span>!",        f:"Braços bem abertos, igual a um avião!",            e:"✈️"},
+  {t:"Mão no <span class='destaque'>ombro</span> do amigo!",     f:"Mão no ombro do amigo do lado!",                  e:"🤝"},
+  {t:"Ficar de <span class='destaque'>ponta de pé</span>!",      f:"Ficar de ponta de pé, bem altinho!",              e:"🩰"},
+  {t:"Agachar e <span class='destaque'>levantar</span>!",        f:"Agachar e levantar! Três vezes!",                 e:"🏋️"},
+  {t:"Mão na <span class='destaque'>barriga</span> e rir!",      f:"Mão na barriga e dar uma risada bem gostosa!",    e:"😂"},
+  {t:"Imitar um <span class='destaque'>leão</span>!",            f:"Imitar um leão! Rugir bem forte!",                e:"🦁"},
+  {t:"Imitar um <span class='destaque'>sapinho</span>!",          f:"Imitar um sapinho pulando!",                      e:"🐸"},
+  {t:"Mão no <span class='destaque'>cotovelo</span>!",            f:"Mão no cotovelo!",                                e:"💪"},
+  {t:"Bater <span class='destaque'>palmas</span> no alto!",       f:"Bater palmas bem no alto! Cinco palmas!",         e:"👏"},
+  {t:"Girar <span class='destaque'>uma volta</span> inteira!",    f:"Girar uma volta inteira e parar firme!",          e:"🌀"},
+  {t:"Mão no <span class='destaque'>queixo</span> pensando!",     f:"Mão no queixo, fazendo cara de quem está pensando!", e:"🤔"},
+  {t:"Esticar igual a uma <span class='destaque'>árvore</span>!", f:"Esticar os braços para cima, igual a uma árvore bem alta!", e:"🌳"},
+  {t:"Marchar no <span class='destaque'>lugar</span>!",           f:"Marchar no lugar! Um, dois, um, dois!",           e:"🥁"},
+  {t:"Mão nas <span class='destaque'>costas</span>!",             f:"As duas mãos nas costas!",                        e:"🙌"},
+  {t:"Tocar o <span class='destaque'>calcanhar</span>!",          f:"Tocar o calcanhar com a mão!",                    e:"👟"},
+  {t:"Fazer cara de <span class='destaque'>surpresa</span>!",     f:"Fazer a maior cara de surpresa do mundo!",        e:"😲"},
+  {t:"Braços de <span class='destaque'>força</span>!",            f:"Mostrar os músculos! Braços de força!",           e:"🏆"},
+  {t:"Mão na <span class='destaque'>testa</span> olhando longe!", f:"Mão na testa, olhando bem longe, igual a um explorador!", e:"🔭"},
+  {t:"Pular e bater <span class='destaque'>palma</span>!",        f:"Pular e bater palma no ar!",                      e:"⭐"},
+  {t:"Equilíbrio com um <span class='destaque'>pé no ar</span>!", f:"Equilíbrio! Um pé no ar, sem cair! Segura!",      e:"🦩"},
+  {t:"Imitar tocar <span class='destaque'>violão</span>!",        f:"Imitar tocar um violão bem animado!",             e:"🎸"},
+  {t:"Mão no <span class='destaque'>coração</span>!",             f:"Mão no coração! Sente ele batendo?",              e:"❤️"},
+  {t:"Andar igual a um <span class='destaque'>robô</span>!",      f:"Andar igual a um robô! Bip, bip, bip!",           e:"🤖"},
+  {t:"Abraçar a <span class='destaque'>si mesmo</span>!",         f:"Dar um abraço bem apertado em si mesmo!",         e:"🤗"},
+  {t:"Dedos na <span class='destaque'>bochecha</span> e sorrir!", f:"Dedos nas bochechas e um sorrisão bem grande!",   e:"😊"},
+  {t:"Levantar os <span class='destaque'>ombros</span> até a orelha!", f:"Levantar os ombros até encostar na orelha!",  e:"🙆"},
+  {t:"Imitar <span class='destaque'>nadar</span>!",               f:"Imitar nadar! Braçada, braçada, braçada!",        e:"🏊"},
+  {t:"Mão no <span class='destaque'>tornozelo</span>!",           f:"Mão no tornozelo!",                               e:"🦶"},
+  {t:"Balançar igual a um <span class='destaque'>barquinho</span>!", f:"Balançar de um lado para o outro, igual a um barquinho no mar!", e:"⛵"},
+  {t:"Mãos para o <span class='destaque'>céu</span> agradecendo!", f:"Mãos para o céu! Obrigado, Deus, por este dia!", e:"🙏"}
+];
+var ELOGIOS = ["Muito bem!","Isso aí!","Vocês conseguiram!","Que pose linda!",
+               "Arrasaram!","Parabéns, campeões!","Perfeito!","Que alegria!"];
+
+/* ================= ESTADO ================= */
+var somLigado = true;
+var fila = [], rodada = 0, comandoAtual = null, contando = false;
+
+/* ================= VOZ (speechSynthesis pt-BR) ================= */
+function falar(texto, aoTerminar){
+  if(!somLigado || !("speechSynthesis" in window)){ if(aoTerminar) aoTerminar(); return; }
+  try{
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(texto);
+    u.lang = "pt-BR"; u.rate = 0.95; u.pitch = 1.15;
+    var vozes = window.speechSynthesis.getVoices() || [];
+    for(var i=0;i<vozes.length;i++){
+      if(vozes[i].lang && vozes[i].lang.toLowerCase().indexOf("pt") === 0){ u.voice = vozes[i]; break; }
+    }
+    if(aoTerminar){ u.onend = aoTerminar; u.onerror = aoTerminar; }
+    window.speechSynthesis.speak(u);
+  }catch(e){ if(aoTerminar) aoTerminar(); }
+}
+if("speechSynthesis" in window){ window.speechSynthesis.getVoices(); }
+
+/* ================= SONS (Web Audio, tons sintetizados) ================= */
+var audioCtx = null, musicaTimer = null, notaMusica = 0;
+var MELODIA = [523,587,659,784,659,587,523,587,659,659,587,587,523,0,523,587,
+               659,784,880,784,659,587,659,523,587,523,0,0];
+function garantirAudio(){
+  if(!audioCtx){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(AC) audioCtx = new AC();
+  }
+  if(audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function tom(freq, dur, quando, tipo, volume){
+  if(!somLigado || !garantirAudio()) return;
+  var t = audioCtx.currentTime + (quando || 0);
+  var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = tipo || "sine"; osc.frequency.value = freq;
+  g.gain.setValueAtTime(volume || 0.16, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(g); g.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+function somMover(){ tom(660, .09, 0, "triangle", .10); }
+function somConfirmar(){ tom(784,.12,0,"triangle",.16); tom(1047,.18,.10,"triangle",.16); }
+function somBipe(final){
+  if(final){ tom(1047,.35,0,"square",.10); tom(1319,.4,.08,"triangle",.16); }
+  else tom(880,.16,0,"square",.08);
+}
+function fanfarra(){
+  [523,659,784,1047].forEach(function(f,i){ tom(f,.28,i*.13,"triangle",.18); });
+  tom(1319,.5,.55,"triangle",.16);
+}
+function iniciarMusica(){
+  pararMusica();
+  if(!somLigado) return;
+  musicaTimer = setInterval(function(){
+    if(!somLigado) return;
+    var f = MELODIA[notaMusica % MELODIA.length]; notaMusica++;
+    if(f) tom(f, .34, 0, "triangle", .045);          /* melodia suave */
+    if(notaMusica % 4 === 0) tom(262, .5, 0, "sine", .035); /* baixo leve */
+  }, 360);
+}
+function pararMusica(){ if(musicaTimer){ clearInterval(musicaTimer); musicaTimer = null; } }
+
+/* ================= TELAS E FOCO (controle remoto) ================= */
+function mostrarTela(id, focoId){
+  var telas = document.querySelectorAll(".tela");
+  for(var i=0;i<telas.length;i++) telas[i].classList.remove("ativa");
+  document.getElementById(id).classList.add("ativa");
+  if(focoId){
+    var b = document.getElementById(focoId);
+    if(b) setTimeout(function(){ b.focus(); }, 60);
+  }
+}
+function botoesVisiveis(){
+  var ativa = document.querySelector(".tela.ativa");
+  if(!ativa) return [];
+  return Array.prototype.slice.call(ativa.querySelectorAll("button"));
+}
+document.addEventListener("keydown", function(ev){
+  var tecla = ev.key;
+  garantirAudio();
+  if(tecla === "Escape" || tecla === "Backspace" || tecla === "BrowserBack" || ev.keyCode === 461 || ev.keyCode === 10009){
+    ev.preventDefault(); voltarMenu(); return;
+  }
+  var botoes = botoesVisiveis();
+  if(!botoes.length) return;
+  var atual = botoes.indexOf(document.activeElement);
+  var passo = 0;
+  if(tecla === "ArrowRight" || tecla === "ArrowDown") passo = 1;
+  else if(tecla === "ArrowLeft" || tecla === "ArrowUp") passo = -1;
+  if(passo !== 0){
+    ev.preventDefault();
+    var prox = atual < 0 ? 0 : (atual + passo + botoes.length) % botoes.length;
+    botoes[prox].focus(); somMover();
+    /* navegação com voz: fala o nome do botão focado */
+    falar(botoes[prox].textContent.replace(/[▶⬅🔊🔇🔁]/g,"").trim());
+  } else if(tecla === "Enter" || tecla === " " || ev.keyCode === 13){
+    /* o clique do botão focado acontece sozinho; se nada focado, foca o primeiro */
+    if(atual < 0){ ev.preventDefault(); botoes[0].focus(); }
+  }
+});
+/* foco visível também com mouse/toque */
+document.addEventListener("mouseover", function(ev){
+  if(ev.target && ev.target.tagName === "BUTTON") ev.target.focus();
+});
+
+/* ================= FLUXO DO JOGO ================= */
+function embaralhar(){
+  fila = COMANDOS.slice();
+  for(var i=fila.length-1;i>0;i--){
+    var j = Math.floor(Math.random()*(i+1)), tmp = fila[i]; fila[i] = fila[j]; fila[j] = tmp;
+  }
+}
+function proximoComando(){
+  if(!fila.length) embaralhar();
+  comandoAtual = fila.pop(); rodada++;
+  document.getElementById("placar").textContent = "⭐ Desafio " + rodada;
+  document.getElementById("emoji-comando").textContent = comandoAtual.e;
+  document.getElementById("texto-comando").innerHTML = comandoAtual.t;
+  document.getElementById("texto-segure").textContent = "Segurem a pose… 1, 2, 3! 🎉";
+}
+function contagemRegressiva(aoTerminar){
+  if(contando) return; contando = true;
+  mostrarTela("tela-contagem");
+  var numero = document.getElementById("numero-contagem");
+  var n = 3;
+  function passo(){
+    if(n > 0){
+      numero.textContent = n;
+      numero.classList.remove("pop"); void numero.offsetWidth; numero.classList.add("pop");
+      somBipe(false); falar(String(n));
+      n--; setTimeout(passo, 750);
+    } else {
+      numero.textContent = "VAI!";
+      numero.classList.remove("pop"); void numero.offsetWidth; numero.classList.add("pop");
+      somBipe(true); falar("Vai!");
+      setTimeout(function(){ contando = false; aoTerminar(); }, 650);
+    }
+  }
+  passo();
+}
+function revelarComando(){
+  proximoComando();
+  mostrarTela("tela-jogo", "btn-proximo");
+  fanfarra();
+  falar(comandoAtual.f);
+}
+function confetes(){
+  var cores = ["#ffeb3b","#ff4081","#40c4ff","#69f0ae","#ff9100","#b388ff"];
+  for(var i=0;i<36;i++){
+    var c = document.createElement("div");
+    c.className = "confete";
+    c.style.left = Math.random()*100 + "vw";
+    c.style.background = cores[i % cores.length];
+    c.style.animationDuration = (1.6 + Math.random()*1.4) + "s";
+    c.style.animationDelay = (Math.random()*.5) + "s";
+    document.body.appendChild(c);
+    (function(el){ setTimeout(function(){ el.remove(); }, 3600); })(c);
+  }
+}
+
+/* ================= BOTÕES ================= */
+document.getElementById("btn-comecar").addEventListener("click", function(){
+  garantirAudio(); somConfirmar(); iniciarMusica();
+  falar("Você escolheu o Desafio do Corpo! Preparem-se!");
+  embaralhar(); rodada = 0;
+  setTimeout(function(){ contagemRegressiva(revelarComando); }, 900);
+});
+document.getElementById("btn-proximo").addEventListener("click", function(){
+  if(contando) return;
+  garantirAudio(); somConfirmar(); confetes();
+  var elogio = ELOGIOS[Math.floor(Math.random()*ELOGIOS.length)];
+  document.getElementById("texto-segure").textContent = elogio + " 🎉";
+  falar(elogio);
+  setTimeout(function(){ contagemRegressiva(revelarComando); }, 1100);
+});
+document.getElementById("btn-repetir").addEventListener("click", function(){
+  garantirAudio(); somConfirmar();
+  if(comandoAtual) falar(comandoAtual.f);
+});
+function alternarSom(){
+  somLigado = !somLigado;
+  var rotulo = somLigado ? "🔊 Som: ligado" : "🔇 Som: desligado";
+  document.getElementById("btn-som-inicio").textContent = rotulo;
+  document.getElementById("btn-som-jogo").textContent = rotulo;
+  if(somLigado){ garantirAudio(); somConfirmar(); iniciarMusica(); falar("Som ligado!"); }
+  else { pararMusica(); if("speechSynthesis" in window) window.speechSynthesis.cancel(); }
+}
+document.getElementById("btn-som-inicio").addEventListener("click", alternarSom);
+document.getElementById("btn-som-jogo").addEventListener("click", alternarSom);
+function voltarMenu(){
+  pararMusica();
+  if("speechSynthesis" in window) window.speechSynthesis.cancel();
+  window.location.href = "index.html";
+}
+var voltars = document.querySelectorAll("[data-voltar]");
+for(var v=0; v<voltars.length; v++) voltars[v].addEventListener("click", voltarMenu);
+
+/* ================= ABERTURA ================= */
+window.addEventListener("load", function(){
+  document.getElementById("btn-comecar").focus();
+  /* instruções faladas ao abrir (se a TV permitir voz sem toque antes) */
+  setTimeout(function(){
+    falar("Desafio do Corpo! A TV vai falar um desafio para o corpo. " +
+          "Todo mundo faz junto e segura a pose. " +
+          "Quando estiverem prontos, o adulto aperta OK para o próximo. " +
+          "Aperte começar!");
+  }, 500);
+});
+</script>
+</body>
+</html>

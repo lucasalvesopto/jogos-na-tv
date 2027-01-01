@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Bíblico Infantil — Jogos na TV</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:"Comic Sans MS","Chalkboard SE","Segoe UI",Verdana,sans-serif;
+    background:linear-gradient(160deg,#1b4f9c 0%,#2b7de0 45%,#57b7e8 100%);
+    color:#fff;overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  /* nuvens decorativas */
+  .nuvem{position:fixed;background:rgba(255,255,255,.85);border-radius:999px;pointer-events:none;animation:flutuar 9s ease-in-out infinite}
+  .nuvem:before,.nuvem:after{content:"";position:absolute;background:inherit;border-radius:50%}
+  .n1{width:180px;height:52px;top:6%;left:4%}
+  .n1:before{width:80px;height:80px;top:-42px;left:26px}
+  .n1:after{width:56px;height:56px;top:-28px;left:96px}
+  .n2{width:140px;height:42px;top:12%;right:5%;animation-delay:-4s}
+  .n2:before{width:62px;height:62px;top:-32px;left:20px}
+  .n2:after{width:44px;height:44px;top:-20px;left:76px}
+  @keyframes flutuar{0%,100%{transform:translateX(0)}50%{transform:translateX(26px)}}
+
+  header{display:flex;justify-content:space-between;align-items:center;padding:2.2vh 3vw;z-index:5}
+  .btn-topo{
+    font-family:inherit;font-size:clamp(18px,2.6vw,30px);font-weight:bold;cursor:pointer;
+    background:rgba(10,40,90,.55);color:#fff;border:4px solid rgba(255,255,255,.65);
+    border-radius:999px;padding:.45em 1.1em;transition:transform .12s,background .12s;
+  }
+  main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 4vw 4vh;z-index:2}
+  .tela{display:none;width:100%;max-width:1200px;flex-direction:column;align-items:center}
+  .tela.ativa{display:flex}
+
+  h1{font-size:clamp(44px,8.5vw,110px);line-height:1.05;text-shadow:0 6px 0 rgba(10,40,90,.45);letter-spacing:.5px}
+  h1 .amarelo{color:#ffd93b}
+  .livro{font-size:clamp(70px,13vw,160px);line-height:1;animation:pular 1.6s ease-in-out infinite;filter:drop-shadow(0 12px 10px rgba(10,40,90,.4))}
+  @keyframes pular{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-26px) rotate(3deg)}}
+  .instrucoes{
+    font-size:clamp(24px,3.6vw,44px);line-height:1.45;font-weight:bold;max-width:980px;
+    background:rgba(10,40,90,.45);border-radius:28px;padding:.7em 1em;margin:2.5vh 0;
+  }
+  .btn-grande{
+    font-family:inherit;font-size:clamp(28px,4.4vw,54px);font-weight:bold;cursor:pointer;
+    background:linear-gradient(180deg,#ffb52e,#ff8a00);color:#fff;border:6px solid #fff;
+    border-radius:999px;padding:.45em 1.5em;margin:.35em;
+    box-shadow:0 10px 0 rgba(160,80,0,.85);transition:transform .12s;
+    text-shadow:0 3px 0 rgba(160,80,0,.6);
+  }
+  .btn-verde{background:linear-gradient(180deg,#4ed36b,#22a845);box-shadow:0 10px 0 rgba(14,110,45,.9);text-shadow:0 3px 0 rgba(14,110,45,.6)}
+
+  /* foco bem visível para o controle remoto */
+  button:focus{outline:none}
+  button.focado,button:focus-visible{
+    transform:scale(1.09);
+    outline:8px solid #ffd93b;outline-offset:5px;
+    box-shadow:0 0 0 14px rgba(255,217,59,.35),0 12px 0 rgba(10,40,90,.5);
+    z-index:3;position:relative;
+  }
+
+  .placar{font-size:clamp(22px,3.2vw,40px);font-weight:bold;background:rgba(10,40,90,.5);border-radius:999px;padding:.3em 1.1em;margin-bottom:2vh}
+  .pergunta{
+    font-size:clamp(34px,5.6vw,72px);font-weight:bold;line-height:1.25;max-width:1150px;
+    background:rgba(255,255,255,.96);color:#173a6e;border-radius:34px;
+    padding:.65em .9em;box-shadow:0 14px 0 rgba(10,40,90,.45);margin-bottom:3.2vh;
+  }
+  .alternativas{display:flex;flex-direction:column;gap:2.2vh;width:min(920px,94vw)}
+  .alt{
+    font-family:inherit;font-size:clamp(28px,4.2vw,52px);font-weight:bold;cursor:pointer;text-align:left;
+    color:#173a6e;border:6px solid #fff;border-radius:26px;padding:.5em .9em;
+    box-shadow:0 9px 0 rgba(10,40,90,.5);transition:transform .12s;
+  }
+  .alt .letra{display:inline-block;background:#173a6e;color:#fff;border-radius:50%;width:1.5em;height:1.5em;line-height:1.5em;text-align:center;margin-right:.5em}
+  .alt0{background:#ffe9a8}.alt1{background:#b9f0c2}.alt2{background:#ffc9d6}
+  .alt.certa{background:#2fbf52;color:#fff}
+  .alt.certa .letra{background:#fff;color:#1d8a3a}
+  .alt.errada{background:#e8e8e8;color:#8a8a8a;text-decoration:line-through}
+
+  .festa{font-size:clamp(80px,15vw,190px);line-height:1;animation:pular 1s ease-in-out infinite}
+  .msg-feedback{font-size:clamp(36px,6vw,80px);font-weight:bold;line-height:1.25;text-shadow:0 6px 0 rgba(10,40,90,.45);margin:2vh 0 3vh;max-width:1100px}
+  .msg-feedback .resposta{color:#ffd93b}
+  .estrelas{font-size:clamp(40px,6vw,76px);letter-spacing:.15em;margin:1vh 0 2.5vh}
+  .dica{font-size:clamp(18px,2.4vw,28px);font-weight:bold;opacity:.95;margin-top:2.5vh}
+  .confete{position:fixed;top:-40px;width:16px;height:26px;z-index:9;pointer-events:none;animation:cair linear forwards}
+  @keyframes cair{to{transform:translateY(115vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div class="nuvem n1"></div><div class="nuvem n2"></div>
+
+<header>
+  <button class="btn-topo focavel" id="btn-voltar">⬅ Voltar</button>
+  <button class="btn-topo focavel" id="btn-som">🔊 Som: ligado</button>
+</header>
+
+<main>
+  <!-- TELA INICIAL -->
+  <section class="tela ativa" id="tela-inicio">
+    <div class="livro">📖</div>
+    <h1>Quiz <span class="amarelo">Bíblico</span> Infantil</h1>
+    <p class="instrucoes">
+      A TV vai ler a pergunta em voz alta 🔊<br>
+      As crianças gritam a resposta! 🙋<br>
+      O adulto escolhe com as setas ⬆⬇ e aperta <b>OK</b> ✅
+    </p>
+    <div>
+      <button class="btn-grande btn-verde focavel" id="btn-comecar">▶ Começar!</button>
+      <button class="btn-grande focavel" id="btn-ouvir">🔊 Ouvir instruções</button>
+    </div>
+    <p class="dica">Use as setas do controle para escolher e o OK para confirmar</p>
+  </section>
+
+  <!-- TELA DA PERGUNTA -->
+  <section class="tela" id="tela-pergunta">
+    <div class="placar" id="placar">Pergunta 1 de 10 &nbsp;⭐ 0</div>
+    <div class="pergunta" id="texto-pergunta"></div>
+    <div class="alternativas" id="alternativas"></div>
+    <p class="dica">⬆⬇ escolha &nbsp;•&nbsp; OK confirma &nbsp;•&nbsp; 🔊 a TV lê a pergunta</p>
+  </section>
+
+  <!-- TELA DE FEEDBACK -->
+  <section class="tela" id="tela-feedback">
+    <div class="festa" id="icone-feedback">🎉</div>
+    <div class="msg-feedback" id="msg-feedback"></div>
+    <button class="btn-grande btn-verde focavel" id="btn-proxima">Próxima pergunta ➡</button>
+  </section>
+
+  <!-- TELA FINAL -->
+  <section class="tela" id="tela-fim">
+    <div class="festa">🏆</div>
+    <h1>Muito bem!</h1>
+    <div class="estrelas" id="estrelas-fim"></div>
+    <p class="instrucoes" id="msg-fim"></p>
+    <div>
+      <button class="btn-grande btn-verde focavel" id="btn-denovo">↻ Jogar de novo</button>
+      <button class="btn-grande focavel" id="btn-menu">🏠 Menu de jogos</button>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ============ BANCO DE PERGUNTAS (36) ============ */
+/* [pergunta, [alternativas], índice da certa] */
+var PERGUNTAS=[
+["Quem construiu uma arca bem grande para salvar os animais?",["Noé","Moisés","Davi"],0],
+["Quem derrotou o gigante Golias com uma pedrinha?",["Sansão","Davi","José"],1],
+["Quem foi engolido por um peixe bem grande?",["Daniel","Pedro","Jonas"],2],
+["Quem foi jogado na cova dos leões e Deus o protegeu?",["Daniel","Elias","Samuel"],0],
+["Em qual cidade o menino Jesus nasceu?",["Nazaré","Belém","Jerusalém"],1],
+["Quem abriu o mar Vermelho com o cajado?",["Abraão","Josué","Moisés"],2],
+["Quem era o homem mais forte da Bíblia, com força no cabelo?",["Sansão","Gideão","Jacó"],0],
+["Quem subiu numa árvore para ver Jesus passar?",["Bartimeu","Zaqueu","Nicodemos"],1],
+["Quantos pães e peixes Jesus multiplicou para alimentar a multidão?",["2 pães e 5 peixes","10 pães e 10 peixes","5 pães e 2 peixes"],2],
+["Quem era a mãe de Jesus?",["Maria","Marta","Sara"],0],
+["Qual anjo anunciou a Maria que ela teria um bebê?",["Miguel","Gabriel","Rafael"],1],
+["Quem guiou os magos até o menino Jesus?",["Uma nuvem","Um cometa","Uma estrela"],2],
+["Quem Jesus ressuscitou depois de quatro dias?",["Lázaro","Jairo","Estêvão"],0],
+["Na parábola, quem ajudou o homem machucado na estrada?",["O sacerdote","O bom samaritano","O levita"],1],
+["Na parábola da ovelha perdida, o que o pastor fez?",["Comprou outra ovelha","Ficou esperando","Procurou a ovelha até achar"],2],
+["O que Jesus fez no meio da tempestade no barco?",["Acalmou o vento e o mar","Pulou na água","Dormiu o tempo todo"],0],
+["Quem voltou a enxergar quando Jesus o curou perto de Jericó?",["Zaqueu","Bartimeu","Tomé"],1],
+["Quem recebeu os Dez Mandamentos no monte Sinai?",["Arão","Josué","Moisés"],2],
+["Em quantos dias Deus fez o mundo, descansando no sétimo?",["6 dias","3 dias","10 dias"],0],
+["Quem era o pai de Isaque?",["Jacó","Abraão","Ismael"],1],
+["Quem sonhou com uma escada que ia até o céu?",["José","Esaú","Jacó"],2],
+["Quem pediu sabedoria a Deus e virou um rei muito sábio?",["Salomão","Saul","Davi"],0],
+["Davi cuidava de ovelhas e tocava qual instrumento?",["Flauta","Harpa","Tambor"],1],
+["Quantos discípulos Jesus escolheu?",["7","10","12"],2],
+["Quem batizou Jesus no rio Jordão?",["João Batista","Pedro","Paulo"],0],
+["Quem era rainha e salvou o povo de Deus com coragem?",["Rute","Ester","Débora"],1],
+["Quem tinha uma túnica colorida e sonhava com o futuro?",["Benjamim","Judá","José"],2],
+["Quem ouviu Deus chamando seu nome durante a noite, ainda menino?",["Samuel","Eli","Timóteo"],0],
+["Qual era o trabalho de Pedro antes de seguir Jesus?",["Carpinteiro","Pescador","Cobrador de impostos"],1],
+["O que aconteceu na torre de Babel?",["Caiu um raio","Choveu 40 dias","Deus confundiu as línguas das pessoas"],2],
+["Quem foi alimentado por corvos no deserto?",["Elias","Eliseu","Jeremias"],0],
+["Quantas vezes Naamã mergulhou no rio Jordão e ficou curado?",["3 vezes","7 vezes","12 vezes"],1],
+["Paulo, antes chamado Saulo, ouviu a voz de Jesus a caminho de onde?",["Belém","Egito","Damasco"],2],
+["Quantos dias choveu no tempo da arca de Noé?",["40 dias","7 dias","100 dias"],0],
+["Quem andou sobre as águas ao encontro dos discípulos?",["Pedro sozinho","Jesus","João"],1],
+["O que as mulheres acharam quando foram ao túmulo de Jesus?",["O túmulo vazio: Jesus ressuscitou!","Jesus dormindo","Uma pedra de ouro"],0]
+];
+var POR_RODADA=10;
+
+/* ============ ESTADO ============ */
+var somLigado=true, audioCtx=null, musicaTimer=null, notaAtual=0;
+var rodada=[], indice=0, acertos=0, respondeu=false, jaFalouInicio=false;
+
+/* ============ VOZ (speechSynthesis pt-BR) ============ */
+function falar(texto){
+  if(!somLigado||!("speechSynthesis" in window))return;
+  try{
+    speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(texto);
+    u.lang="pt-BR";u.rate=0.95;u.pitch=1.1;
+    var vozes=speechSynthesis.getVoices()||[];
+    for(var i=0;i<vozes.length;i++){
+      if(vozes[i].lang&&vozes[i].lang.toLowerCase().indexOf("pt")===0){u.voice=vozes[i];break;}
+    }
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+if("speechSynthesis" in window){try{speechSynthesis.getVoices();}catch(e){}}
+
+/* ============ SONS (Web Audio, tons sintetizados) ============ */
+function ctx(){
+  if(!audioCtx){
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return null;
+    audioCtx=new AC();
+  }
+  if(audioCtx.state==="suspended")audioCtx.resume();
+  return audioCtx;
+}
+function tom(freq,inicio,dur,vol,tipo){
+  var c=ctx();if(!c||!somLigado)return;
+  var o=c.createOscillator(),g=c.createGain();
+  o.type=tipo||"sine";o.frequency.value=freq;
+  var t=c.currentTime+inicio;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol||0.16,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(c.destination);
+  o.start(t);o.stop(t+dur+0.05);
+}
+function somMover(){tom(660,0,0.09,0.07,"triangle");}
+function somConfirmar(){tom(880,0,0.12,0.12,"triangle");tom(1320,0.09,0.16,0.12,"triangle");}
+function somAcerto(){[523,659,784,1047,1319].forEach(function(f,i){tom(f,i*0.11,0.32,0.16,"triangle");});}
+function somErro(){tom(392,0,0.25,0.1,"sine");tom(330,0.2,0.35,0.1,"sine");}
+/* musiquinha infantil em loop (melodia alegre original, bem baixinha) */
+var MELODIA=[523,587,659,784,659,587,523,587,659,659,587,587,523,0,523,587,659,784,880,784,659,587,523,587,523,0,0,0];
+function tocarNota(){
+  if(!somLigado)return;
+  var f=MELODIA[notaAtual%MELODIA.length];notaAtual++;
+  if(f)tom(f,0,0.34,0.045,"triangle");
+}
+function iniciarMusica(){
+  if(musicaTimer||!somLigado)return;
+  if(!ctx())return;
+  tocarNota();
+  musicaTimer=setInterval(tocarNota,360);
+}
+function pararMusica(){if(musicaTimer){clearInterval(musicaTimer);musicaTimer=null;}}
+
+/* ============ NAVEGAÇÃO POR SETAS + OK ============ */
+function focaveis(){
+  var lista=[],els=document.querySelectorAll("button.focavel");
+  for(var i=0;i<els.length;i++){
+    var el=els[i];
+    if(el.offsetParent!==null&&!el.disabled)lista.push(el);
+  }
+  return lista;
+}
+function focar(el){
+  var els=document.querySelectorAll("button.focado");
+  for(var i=0;i<els.length;i++)els[i].classList.remove("focado");
+  if(el){el.classList.add("focado");el.focus();}
+}
+function moverFoco(direcao){
+  var lista=focaveis();if(!lista.length)return;
+  var atual=document.activeElement,idx=lista.indexOf(atual);
+  if(idx<0)idx=lista.indexOf(document.querySelector("button.focado"));
+  var novo=idx<0?0:(idx+direcao+lista.length)%lista.length;
+  focar(lista[novo]);somMover();
+  var rotulo=lista[novo].getAttribute("data-fala");
+  if(rotulo)falar(rotulo);
+}
+document.addEventListener("keydown",function(e){
+  var k=e.key||"",code=e.keyCode||0;
+  iniciarMusica();
+  if(k==="ArrowDown"||k==="ArrowRight"||code===40||code===39){e.preventDefault();moverFoco(1);}
+  else if(k==="ArrowUp"||k==="ArrowLeft"||code===38||code===37){e.preventDefault();moverFoco(-1);}
+  else if(k==="Enter"||code===13){
+    e.preventDefault();
+    var alvo=document.querySelector("button.focado")||document.activeElement;
+    if(alvo&&alvo.tagName==="BUTTON"&&!alvo.disabled)alvo.click();
+  }
+  else if(k==="Escape"||k==="Backspace"||code===461||code===10009){ /* voltar do controle */
+    e.preventDefault();voltarMenu();
+  }
+});
+document.addEventListener("click",function(){iniciarMusica();});
+
+/* ============ TELAS ============ */
+function mostrar(id,focoId){
+  var telas=document.querySelectorAll(".tela");
+  for(var i=0;i<telas.length;i++)telas[i].classList.remove("ativa");
+  document.getElementById(id).classList.add("ativa");
+  if(focoId)focar(document.getElementById(focoId));
+}
+function voltarMenu(){window.location.href="index.html";}
+
+var TEXTO_INSTRUCOES="Quiz Bíblico Infantil! A TV vai ler a pergunta em voz alta. "+
+  "As crianças gritam a resposta! O adulto escolhe com as setas do controle e aperta o OK. Vamos começar?";
+function falarInstrucoes(){falar(TEXTO_INSTRUCOES);}
+
+/* ============ JOGO ============ */
+function embaralhar(arr){
+  var a=arr.slice();
+  for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}
+  return a;
+}
+function comecar(){
+  somConfirmar();iniciarMusica();
+  rodada=embaralhar(PERGUNTAS).slice(0,POR_RODADA);
+  indice=0;acertos=0;
+  mostrarPergunta();
+}
+function mostrarPergunta(){
+  respondeu=false;
+  var p=rodada[indice];
+  document.getElementById("placar").innerHTML=
+    "Pergunta "+(indice+1)+" de "+rodada.length+" &nbsp;⭐ "+acertos;
+  document.getElementById("texto-pergunta").textContent=p[0];
+  var caixa=document.getElementById("alternativas");
+  caixa.innerHTML="";
+  var letras=["A","B","C"];
+  p[1].forEach(function(texto,i){
+    var b=document.createElement("button");
+    b.className="alt alt"+i+" focavel";
+    b.innerHTML='<span class="letra">'+letras[i]+"</span>"+texto;
+    b.setAttribute("data-fala","Letra "+letras[i]+": "+texto);
+    b.onclick=function(){responder(i,b);};
+    caixa.appendChild(b);
+  });
+  mostrar("tela-pergunta");
+  focar(caixa.children[0]);
+  falar("Pergunta "+(indice+1)+". "+p[0]+" "+
+    "Letra A: "+p[1][0]+". Letra B: "+p[1][1]+". Letra C: "+p[1][2]+".");
+}
+function responder(escolha,botao){
+  if(respondeu)return;
+  respondeu=true;
+  var p=rodada[indice],certa=p[2],acertou=escolha===certa;
+  var botoes=document.getElementById("alternativas").children;
+  for(var i=0;i<botoes.length;i++){
+    botoes[i].disabled=true;
+    if(i===certa)botoes[i].classList.add("certa");
+    else if(i===escolha)botoes[i].classList.add("errada");
+  }
+  var elogios=["Muito bem!","Isso aí!","Parabéns!","Vocês são demais!","Que alegria!"];
+  var msg,icone;
+  if(acertou){
+    acertos++;somAcerto();confetes();
+    icone="🎉";
+    msg=elogios[Math.floor(Math.random()*elogios.length)]+
+      '<br>A resposta certa é: <span class="resposta">'+p[1][certa]+"</span> ⭐";
+    falar(elogios[Math.floor(Math.random()*elogios.length)]+
+      " A resposta certa é: "+p[1][certa]+"!");
+  }else{
+    somErro();
+    icone="💛";
+    msg='Quase lá! Sem problema 😊<br>A resposta certa é: <span class="resposta">'+p[1][certa]+"</span>";
+    falar("Quase lá! Sem problema. A resposta certa é: "+p[1][certa]+".");
+  }
+  document.getElementById("icone-feedback").textContent=icone;
+  document.getElementById("msg-feedback").innerHTML=msg;
+  document.getElementById("btn-proxima").textContent=
+    indice+1>=rodada.length?"Ver o resultado 🏆":"Próxima pergunta ➡";
+  setTimeout(function(){mostrar("tela-feedback","btn-proxima");},acertou?900:700);
+}
+function proxima(){
+  somConfirmar();
+  indice++;
+  if(indice>=rodada.length)terminar();
+  else mostrarPergunta();
+}
+function terminar(){
+  somAcerto();confetes();setTimeout(confetes,500);
+  var estrelas="";
+  for(var i=0;i<rodada.length;i++)estrelas+=i<acertos?"⭐":"☆";
+  document.getElementById("estrelas-fim").textContent=estrelas;
+  var msg="Vocês acertaram "+acertos+" de "+rodada.length+" perguntas!";
+  document.getElementById("msg-fim").textContent=msg+" Deus abençoe vocês! 🙏";
+  mostrar("tela-fim","btn-denovo");
+  falar("Muito bem! "+msg+" Deus abençoe vocês!");
+}
+function confetes(){
+  var cores=["#ffd93b","#ff6b9d","#4ed36b","#57b7e8","#ff8a00","#b388ff"];
+  for(var i=0;i<36;i++){
+    var c=document.createElement("div");
+    c.className="confete";
+    c.style.left=Math.random()*100+"vw";
+    c.style.background=cores[i%cores.length];
+    c.style.animationDuration=(1.6+Math.random()*1.6)+"s";
+    c.style.animationDelay=(Math.random()*0.4)+"s";
+    document.body.appendChild(c);
+    (function(el){setTimeout(function(){el.remove();},3800);})(c);
+  }
+}
+
+/* ============ BOTÕES ============ */
+document.getElementById("btn-voltar").onclick=function(){somConfirmar();voltarMenu();};
+document.getElementById("btn-menu").onclick=function(){somConfirmar();voltarMenu();};
+document.getElementById("btn-comecar").onclick=comecar;
+document.getElementById("btn-denovo").onclick=comecar;
+document.getElementById("btn-proxima").onclick=proxima;
+document.getElementById("btn-ouvir").onclick=function(){somConfirmar();falarInstrucoes();};
+document.getElementById("btn-som").onclick=function(){
+  somLigado=!somLigado;
+  this.textContent=somLigado?"🔊 Som: ligado":"🔇 Som: desligado";
+  if(somLigado){iniciarMusica();somConfirmar();}
+  else{pararMusica();if("speechSynthesis" in window)try{speechSynthesis.cancel();}catch(e){}}
+};
+
+/* início: foco no Começar; tenta falar as instruções
+   (se a TV bloquear voz sem toque, fala na primeira tecla/clique) */
+focar(document.getElementById("btn-comecar"));
+window.addEventListener("load",function(){setTimeout(falarInstrucoes,600);});
+document.addEventListener("keydown",function primeiraTecla(){
+  if(!jaFalouInicio){jaFalouInicio=true;}
+  document.removeEventListener("keydown",primeiraTecla);
+});
+</script>
+</body>
+</html>

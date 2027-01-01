@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mímica — Jogos na TV</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:"Comic Sans MS","Chalkboard SE","Segoe UI",Verdana,sans-serif;
+    background:radial-gradient(120% 120% at 50% 0%,#7b2ff7 0%,#4a1d9e 45%,#2a0a5e 100%);
+    color:#fff;overflow:hidden;user-select:none;
+  }
+  .tela{display:none;height:100vh;height:100dvh;padding:3.5vh 4vw;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2.2vh}
+  .tela.ativa{display:flex}
+  h1{font-size:clamp(48px,11vw,150px);letter-spacing:.02em;line-height:1;color:#ffe93d;
+     text-shadow:0 6px 0 #e07b00,0 12px 28px rgba(0,0,0,.45)}
+  h2{font-size:clamp(30px,5.5vw,72px);line-height:1.1;text-shadow:0 4px 14px rgba(0,0,0,.4)}
+  .sub{font-size:clamp(20px,3.2vw,42px);line-height:1.25;max-width:92vw}
+  .passos{display:flex;gap:1.6vw;flex-wrap:wrap;justify-content:center}
+  .passo{background:rgba(255,255,255,.14);border:4px solid rgba(255,255,255,.35);border-radius:28px;
+         padding:2vh 2vw;font-size:clamp(18px,2.7vw,36px);line-height:1.25;max-width:29vw;min-width:230px}
+  .passo b{display:block;font-size:1.5em;color:#7CFC9A;margin-bottom:.3vh}
+  .botoes{display:flex;gap:1.4vw;flex-wrap:wrap;justify-content:center;align-items:center}
+  button{
+    font-family:inherit;font-weight:bold;cursor:pointer;color:#22104d;background:#ffe93d;
+    border:5px solid #fff;border-radius:999px;padding:1.8vh 3vw;
+    font-size:clamp(22px,3.4vw,46px);line-height:1.1;
+    box-shadow:0 8px 0 rgba(0,0,0,.35);transition:transform .12s,background .12s;
+  }
+  button.sec{background:#29c7e8;color:#07304a}
+  button.verde{background:#39d353;color:#07330f}
+  button.rosa{background:#ff5d8f;color:#4d0a24}
+  button:focus{outline:8px solid #fff;outline-offset:4px;transform:scale(1.09);background:#fff;color:#4a1d9e;
+               box-shadow:0 0 0 14px #ffe93d,0 12px 30px rgba(0,0,0,.5)}
+  .placar{position:fixed;top:2.5vh;right:3vw;background:rgba(0,0,0,.35);border:3px solid rgba(255,255,255,.5);
+          border-radius:999px;padding:1vh 1.8vw;font-size:clamp(18px,2.6vw,34px);font-weight:bold;z-index:5}
+  .voltarTopo{position:fixed;top:2.5vh;left:3vw;z-index:5}
+
+  /* boneco animado demonstrando a mímica */
+  .palco{position:relative;width:min(34vh,300px);height:min(34vh,300px)}
+  .boneco{position:absolute;inset:0;animation:pula 1.1s ease-in-out infinite}
+  @keyframes pula{0%,100%{transform:translateY(0)}50%{transform:translateY(-7%)}}
+  .cabeca{position:absolute;left:38%;top:4%;width:24%;height:24%;background:#ffd9a0;border-radius:50%;border:5px solid #22104d}
+  .olho{position:absolute;top:38%;width:13%;height:13%;background:#22104d;border-radius:50%}
+  .olho.e{left:24%}.olho.d{right:24%}
+  .boca{position:absolute;left:36%;bottom:18%;width:28%;height:9%;border:5px solid #22104d;border-top:none;border-radius:0 0 999px 999px}
+  .corpo{position:absolute;left:41%;top:29%;width:18%;height:38%;background:#29c7e8;border-radius:40% 40% 20% 20%;border:5px solid #22104d}
+  .braco{position:absolute;top:33%;width:34%;height:9%;background:#ffd9a0;border:5px solid #22104d;border-radius:999px;transform-origin:8% 50%}
+  .braco.e{left:10%;animation:acenaE .55s ease-in-out infinite alternate}
+  .braco.d{right:10%;transform-origin:92% 50%;animation:acenaD .55s ease-in-out infinite alternate-reverse}
+  @keyframes acenaE{from{transform:rotate(38deg)}to{transform:rotate(-42deg)}}
+  @keyframes acenaD{from{transform:rotate(-38deg)}to{transform:rotate(42deg)}}
+  .perna{position:absolute;top:66%;width:11%;height:30%;background:#ff5d8f;border:5px solid #22104d;border-radius:999px}
+  .perna.e{left:39%;animation:chuta .55s ease-in-out infinite alternate}
+  .perna.d{right:39%;animation:chuta .55s ease-in-out infinite alternate-reverse}
+  @keyframes chuta{from{transform:rotate(13deg)}to{transform:rotate(-13deg)}}
+  .balao{position:absolute;right:-16%;top:-4%;background:#fff;color:#d81b60;font-weight:bold;border-radius:999px;
+         padding:.6vh 1.4vw;font-size:clamp(20px,3vw,38px);animation:balanca 1.1s ease-in-out infinite;white-space:nowrap}
+  @keyframes balanca{0%,100%{transform:rotate(-5deg) scale(1)}50%{transform:rotate(5deg) scale(1.08)}}
+  .interrogacoes{font-size:clamp(44px,8vw,110px);letter-spacing:.15em;animation:balanca 1.2s ease-in-out infinite}
+
+  .categoria{font-size:clamp(24px,4vw,54px);background:#ff5d8f;border:4px solid #fff;border-radius:999px;padding:.8vh 3vw;font-weight:bold}
+  .palavra{font-size:clamp(56px,13vw,190px);font-weight:bold;line-height:1.02;color:#7CFC9A;
+           text-shadow:0 6px 0 #137333,0 14px 30px rgba(0,0,0,.45);word-break:break-word;max-width:94vw}
+  .dica{font-size:clamp(20px,3.2vw,42px);opacity:.95}
+  .avisoOlha{font-size:clamp(26px,4.6vw,62px);font-weight:bold;color:#ffe93d;animation:pulsa 1s ease-in-out infinite}
+  @keyframes pulsa{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .tempoControle{display:flex;align-items:center;gap:1.2vw;font-size:clamp(22px,3.4vw,44px);font-weight:bold}
+  .tempoControle button{padding:1vh 2vw}
+  #tempoEscolhido{min-width:5.2em;background:rgba(0,0,0,.35);border:3px solid rgba(255,255,255,.55);border-radius:999px;padding:1vh 1vw}
+  .relogio{font-size:clamp(90px,24vw,340px);font-weight:bold;line-height:.95;font-variant-numeric:tabular-nums;
+           color:#fff;text-shadow:0 8px 0 rgba(0,0,0,.3),0 18px 40px rgba(0,0,0,.5)}
+  .relogio.urgente{color:#ff5252;animation:pulsa .5s ease-in-out infinite}
+  .barra{width:min(88vw,1100px);height:4.5vh;background:rgba(255,255,255,.25);border:4px solid #fff;border-radius:999px;overflow:hidden}
+  .barra>div{height:100%;width:100%;background:linear-gradient(90deg,#39d353,#ffe93d,#ff5d8f);border-radius:999px;transition:width .25s linear}
+  .resultadoPalavra{font-size:clamp(44px,9vw,130px);font-weight:bold;color:#7CFC9A;text-shadow:0 6px 0 #137333}
+  .confete{position:fixed;top:-4vh;width:14px;height:22px;z-index:9;pointer-events:none;animation:cai linear forwards}
+  @keyframes cai{to{transform:translateY(112vh) rotate(720deg)}}
+  @media (max-height:560px){.palco{display:none}.passo{max-width:30vw}}
+</style>
+</head>
+<body>
+
+<div class="placar" id="placar">⭐ Acertos: 0</div>
+
+<!-- INSTRUÇÕES -->
+<section class="tela ativa" id="tela-instrucoes">
+  <h1>🎭 MÍMICA</h1>
+  <div class="palco" aria-hidden="true">
+    <div class="boneco">
+      <div class="perna e"></div><div class="perna d"></div>
+      <div class="braco e"></div><div class="braco d"></div>
+      <div class="corpo"></div>
+      <div class="cabeca"><div class="olho e"></div><div class="olho d"></div><div class="boca"></div></div>
+    </div>
+    <div class="balao">🤫 sem falar!</div>
+  </div>
+  <div class="passos">
+    <div class="passo"><b>1 👀</b>Só quem vai imitar olha a palavra secreta na TV.</div>
+    <div class="passo"><b>2 🎭</b>Imite sem falar, só com o corpo e gestos!</div>
+    <div class="passo"><b>3 📣</b>Os outros gritam o palpite. Acertou? Aperte OK!</div>
+  </div>
+  <div class="botoes">
+    <button id="btnJogar" class="verde">▶ Jogar</button>
+    <button id="btnOuvir" class="sec">🔊 Ouvir instruções</button>
+    <button class="btnSom sec">🔔 Som: ligado</button>
+    <button class="btnVoltar rosa">⬅ Voltar</button>
+  </div>
+</section>
+
+<!-- PREPARO: palavra secreta -->
+<section class="tela" id="tela-preparo">
+  <div class="avisoOlha">👀 Só quem vai imitar olha!</div>
+  <div class="categoria" id="categoria">Categoria</div>
+  <div class="palavra" id="palavra">Palavra</div>
+  <div class="dica" id="dica"></div>
+  <div class="tempoControle">
+    <span>⏰ Tempo:</span>
+    <button id="tempoMenos" aria-label="Diminuir tempo">−10</button>
+    <span id="tempoEscolhido">60 segundos</span>
+    <button id="tempoMais" aria-label="Aumentar tempo">+10</button>
+  </div>
+  <div class="botoes">
+    <button id="btnComecar" class="verde">🎬 Começar a mímica!</button>
+    <button id="btnTrocar" class="sec">🔀 Trocar palavra</button>
+    <button class="btnSom sec">🔔 Som: ligado</button>
+    <button class="btnVoltar rosa">⬅ Voltar</button>
+  </div>
+</section>
+
+<!-- MÍMICA: palavra escondida, cronômetro -->
+<section class="tela" id="tela-mimica">
+  <h2>🎭 Imite sem falar! 📣 Adivinhem gritando!</h2>
+  <div class="interrogacoes" aria-hidden="true">❓❓❓</div>
+  <div class="relogio" id="relogio">1:00</div>
+  <div class="barra"><div id="barraTempo"></div></div>
+  <div class="botoes">
+    <button id="btnAcertou" class="verde">✅ Acertou! (OK)</button>
+    <button id="btnPausar" class="sec">⏸ Pausar</button>
+    <button id="btnPular" class="sec">⏭ Pular</button>
+    <button class="btnSom sec">🔔 Som: ligado</button>
+    <button class="btnVoltar rosa">⬅ Voltar</button>
+  </div>
+</section>
+
+<!-- RESULTADO -->
+<section class="tela" id="tela-resultado">
+  <h1 id="resultadoTitulo">🎉 Acertou!</h1>
+  <div class="sub">A palavra era:</div>
+  <div class="resultadoPalavra" id="resultadoPalavra">Palavra</div>
+  <div class="botoes">
+    <button id="btnProxima" class="verde">▶ Próxima palavra</button>
+    <button class="btnSom sec">🔔 Som: ligado</button>
+    <button class="btnVoltar rosa">⬅ Voltar</button>
+  </div>
+</section>
+
+<script>
+"use strict";
+/* ---------- palavras: 80 no total, 20 por categoria ---------- */
+var PALAVRAS = [
+  /* Animais */
+  ["Animais","Leão"],["Animais","Elefante"],["Animais","Macaco"],["Animais","Girafa"],
+  ["Animais","Zebra"],["Animais","Cavalo"],["Animais","Cachorro"],["Animais","Gato"],
+  ["Animais","Pato"],["Animais","Galinha"],["Animais","Peixe"],["Animais","Borboleta"],
+  ["Animais","Sapo"],["Animais","Coelho"],["Animais","Tartaruga"],["Animais","Pinguim"],
+  ["Animais","Canguru"],["Animais","Urso"],["Animais","Cobra"],["Animais","Águia"],
+  /* Profissões */
+  ["Profissões","Médico"],["Profissões","Professor"],["Profissões","Bombeiro"],["Profissões","Policial"],
+  ["Profissões","Cozinheiro"],["Profissões","Motorista"],["Profissões","Pescador"],["Profissões","Fazendeiro"],
+  ["Profissões","Pintor"],["Profissões","Músico"],["Profissões","Carteiro"],["Profissões","Dentista"],
+  ["Profissões","Mecânico"],["Profissões","Jardineiro"],["Profissões","Pedreiro"],["Profissões","Fotógrafo"],
+  ["Profissões","Costureira"],["Profissões","Vendedor"],["Profissões","Padeiro"],["Profissões","Guarda"],
+  /* Objetos */
+  ["Objetos","Bola"],["Objetos","Bicicleta"],["Objetos","Avião"],["Objetos","Trem"],
+  ["Objetos","Violão"],["Objetos","Guarda-chuva"],["Objetos","Escova de dentes"],["Objetos","Telefone"],
+  ["Objetos","Relógio"],["Objetos","Cadeira"],["Objetos","Livro"],["Objetos","Óculos"],
+  ["Objetos","Chapéu"],["Objetos","Vassoura"],["Objetos","Panela"],["Objetos","Chave"],
+  ["Objetos","Tesoura"],["Objetos","Mochila"],["Objetos","Tambor"],["Objetos","Barco"],
+  /* Personagens bíblicos (com dica de cena para ajudar a imitar) */
+  ["Personagens bíblicos","Noé","construindo a arca"],
+  ["Personagens bíblicos","Moisés","abrindo o mar"],
+  ["Personagens bíblicos","Davi","com a funda contra o gigante"],
+  ["Personagens bíblicos","Jonas","na barriga do grande peixe"],
+  ["Personagens bíblicos","Daniel","na cova dos leões"],
+  ["Personagens bíblicos","José","com a túnica colorida"],
+  ["Personagens bíblicos","Maria","segurando o bebê Jesus"],
+  ["Personagens bíblicos","Pedro","pescando no barco"],
+  ["Personagens bíblicos","Paulo","escrevendo cartas"],
+  ["Personagens bíblicos","Sansão","muito forte, com cabelos longos"],
+  ["Personagens bíblicos","Ester","rainha corajosa"],
+  ["Personagens bíblicos","Rute","colhendo espigas no campo"],
+  ["Personagens bíblicos","Abraão","olhando as estrelas do céu"],
+  ["Personagens bíblicos","Jacó","sonhando com a escada para o céu"],
+  ["Personagens bíblicos","Samuel","ouvindo Deus chamar de noite"],
+  ["Personagens bíblicos","Elias","orando e o fogo descendo"],
+  ["Personagens bíblicos","Eliseu","com o manto de Elias"],
+  ["Personagens bíblicos","João Batista","batizando no rio Jordão"],
+  ["Personagens bíblicos","Marta","servindo a mesa"],
+  ["Personagens bíblicos","Zaqueu","subindo na árvore para ver Jesus"]
+];
+
+/* ---------- estado ---------- */
+var baralho=[], atual=null, acertos=0, tempoTotal=60, restante=60, timer=null, pausado=false, ultimoSegundo=-1;
+var somLigado=true, audioCtx=null, musicaTimer=null, notaMusica=0, instrucoesFaladas=false;
+
+function $(id){return document.getElementById(id);}
+
+/* ---------- voz (se a TV não tiver, segue só com texto) ---------- */
+function falar(texto){
+  if(!somLigado) return;
+  try{
+    if(!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(texto);
+    u.lang="pt-BR"; u.rate=0.95; u.pitch=1.1;
+    var vozes=window.speechSynthesis.getVoices()||[];
+    for(var i=0;i<vozes.length;i++){ if(vozes[i].lang && vozes[i].lang.toLowerCase().indexOf("pt")===0){ u.voice=vozes[i]; break; } }
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function pararVoz(){ try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){} }
+
+/* ---------- sons sintetizados (Web Audio, sem arquivos) ---------- */
+function garantirAudio(){
+  if(!audioCtx){
+    try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ audioCtx=null; }
+  }
+  if(audioCtx && audioCtx.state==="suspended"){ audioCtx.resume(); }
+  return audioCtx;
+}
+function tom(freq,duracao,quando,tipo,volume){
+  if(!somLigado || !garantirAudio()) return;
+  var t=audioCtx.currentTime+(quando||0);
+  var osc=audioCtx.createOscillator(), g=audioCtx.createGain();
+  osc.type=tipo||"sine"; osc.frequency.value=freq;
+  g.gain.setValueAtTime(volume||0.15,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+duracao);
+  osc.connect(g); g.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t+duracao+0.05);
+}
+function somFoco(){ tom(880,0.07,0,"triangle",0.05); }
+function somOk(){ tom(660,0.12,0,"triangle",0.14); tom(990,0.16,0.1,"triangle",0.14); }
+function somAcerto(){ [523,659,784,1047,1319].forEach(function(f,i){ tom(f,0.28,i*0.11,"triangle",0.18); }); }
+function somTempoAcabou(){ [784,659,523,392].forEach(function(f,i){ tom(f,0.3,i*0.16,"triangle",0.16); }); }
+function somBipe(){ tom(1175,0.12,0,"square",0.07); }
+/* musiquinha infantil suave em loop (notas sintetizadas) */
+var MELODIA=[523,659,784,659,880,784,659,587,523,587,659,587,523,0,659,0,
+             523,659,784,1047,880,784,659,784,659,587,523,587,523,0,0,0];
+function iniciarMusica(){
+  if(musicaTimer || !somLigado) return;
+  musicaTimer=setInterval(function(){
+    if(!somLigado) return;
+    var f=MELODIA[notaMusica % MELODIA.length]; notaMusica++;
+    if(f) tom(f,0.34,0,"triangle",0.045);
+  },360);
+}
+function pararMusica(){ if(musicaTimer){ clearInterval(musicaTimer); musicaTimer=null; } }
+
+/* ---------- telas e foco ---------- */
+function mostrarTela(id, focoId){
+  var telas=document.querySelectorAll(".tela");
+  for(var i=0;i<telas.length;i++) telas[i].classList.toggle("ativa", telas[i].id===id);
+  var alvo=$(focoId);
+  if(alvo) setTimeout(function(){ alvo.focus(); },30);
+}
+function botoesVisiveis(){
+  var tela=document.querySelector(".tela.ativa");
+  if(!tela) return [];
+  var lista=tela.querySelectorAll("button"), saida=[];
+  for(var i=0;i<lista.length;i++){ if(lista[i].offsetParent!==null) saida.push(lista[i]); }
+  return saida;
+}
+/* navegação espacial pelas setas do controle remoto */
+function moverFoco(direcao){
+  var botoes=botoesVisiveis(); if(!botoes.length) return;
+  var atualEl=document.activeElement;
+  if(botoes.indexOf(atualEl)===-1){ botoes[0].focus(); return; }
+  var r=atualEl.getBoundingClientRect();
+  var cx=r.left+r.width/2, cy=r.top+r.height/2, melhor=null, melhorNota=Infinity;
+  botoes.forEach(function(b){
+    if(b===atualEl) return;
+    var s=b.getBoundingClientRect(), bx=s.left+s.width/2, by=s.top+s.height/2;
+    var dx=bx-cx, dy=by-cy, ok=false, principal=0, lateral=0;
+    if(direcao==="right" && dx>10){ ok=true; principal=dx; lateral=Math.abs(dy); }
+    if(direcao==="left"  && dx<-10){ ok=true; principal=-dx; lateral=Math.abs(dy); }
+    if(direcao==="down"  && dy>10){ ok=true; principal=dy; lateral=Math.abs(dx); }
+    if(direcao==="up"    && dy<-10){ ok=true; principal=-dy; lateral=Math.abs(dx); }
+    if(ok){ var nota=principal + lateral*2.2; if(nota<melhorNota){ melhorNota=nota; melhor=b; } }
+  });
+  if(melhor){ melhor.focus(); somFoco(); }
+}
+document.addEventListener("keydown",function(e){
+  garantirAudio(); iniciarMusica();
+  var tecla=e.key;
+  if(tecla==="ArrowRight"||tecla==="ArrowLeft"||tecla==="ArrowUp"||tecla==="ArrowDown"){
+    e.preventDefault();
+    /* nas setas laterais sobre os botões de tempo, ajusta o cronômetro */
+    if((document.activeElement===$("tempoMenos")||document.activeElement===$("tempoMais")) &&
+       (tecla==="ArrowLeft"||tecla==="ArrowRight")){
+      ajustarTempo(tecla==="ArrowRight"?10:-10); return;
+    }
+    moverFoco(tecla.replace("Arrow","").toLowerCase());
+  } else if(tecla==="Enter"||tecla===" "||tecla==="OK"){
+    var b=document.activeElement;
+    if(b && b.tagName==="BUTTON"){ e.preventDefault(); b.click(); }
+  } else if(tecla==="Escape"||tecla==="Backspace"||tecla==="BrowserBack"){
+    e.preventDefault(); voltarMenu();
+  }
+  if(!instrucoesFaladas && $("tela-instrucoes").classList.contains("ativa")){
+    instrucoesFaladas=true; falarInstrucoes();
+  }
+});
+document.addEventListener("click",function(){ garantirAudio(); iniciarMusica(); });
+
+/* ---------- fluxo do jogo ---------- */
+function embaralhar(){
+  baralho=PALAVRAS.slice();
+  for(var i=baralho.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1)), t=baralho[i]; baralho[i]=baralho[j]; baralho[j]=t;
+  }
+}
+function proximaPalavra(){
+  if(!baralho.length) embaralhar();
+  atual=baralho.pop();
+  $("categoria").textContent="🏷️ "+atual[0];
+  $("palavra").textContent=atual[1];
+  $("dica").textContent=atual[2] ? "💡 Dica: imite "+atual[2] : "💡 Imite do seu jeito, sem falar!";
+  mostrarTela("tela-preparo","btnComecar");
+  falar("Só quem vai imitar olha para a TV! A categoria é "+atual[0]+". Quando estiver pronto, aperte começar.");
+}
+function ajustarTempo(delta){
+  tempoTotal=Math.max(20,Math.min(180,tempoTotal+delta));
+  $("tempoEscolhido").textContent=tempoTotal+" segundos";
+  somFoco();
+}
+function formatar(seg){
+  var m=Math.floor(seg/60), s=seg%60;
+  return m+":"+(s<10?"0":"")+s;
+}
+function desenharRelogio(){
+  var r=$("relogio");
+  r.textContent=formatar(Math.max(0,restante));
+  r.classList.toggle("urgente", restante<=10 && restante>0);
+  $("barraTempo").style.width=(tempoTotal? (restante/tempoTotal*100):0)+"%";
+}
+function comecarMimica(){
+  pararVoz();
+  restante=tempoTotal; pausado=false; ultimoSegundo=-1;
+  $("btnPausar").textContent="⏸ Pausar";
+  mostrarTela("tela-mimica","btnAcertou");
+  desenharRelogio();
+  falar("Valendo! Imite sem falar! Adivinhem gritando!");
+  somOk();
+  clearInterval(timer);
+  var fim=Date.now()+restante*1000;
+  timer=setInterval(function(){
+    if(pausado){ fim=Date.now()+restante*1000; return; }
+    restante=Math.ceil((fim-Date.now())/1000);
+    if(restante!==ultimoSegundo){
+      ultimoSegundo=restante;
+      desenharRelogio();
+      if(restante<=10 && restante>0) somBipe();
+    }
+    if(restante<=0){ restante=0; desenharRelogio(); encerrar(false); }
+  },200);
+}
+function encerrar(acertou){
+  clearInterval(timer); timer=null;
+  if(acertou){
+    acertos++;
+    $("placar").textContent="⭐ Acertos: "+acertos;
+    $("resultadoTitulo").textContent="🎉 Acertou!";
+    somAcerto(); confetes();
+    falar("Acertou! Muito bem! A palavra era "+atual[1]+".");
+  }else{
+    $("resultadoTitulo").textContent="⏰ Acabou o tempo!";
+    somTempoAcabou();
+    falar("Acabou o tempo! A palavra era "+atual[1]+".");
+  }
+  $("resultadoPalavra").textContent=atual[1];
+  mostrarTela("tela-resultado","btnProxima");
+}
+function confetes(){
+  var cores=["#ffe93d","#ff5d8f","#29c7e8","#39d353","#ff8a3d"];
+  for(var i=0;i<50;i++){
+    var c=document.createElement("div");
+    c.className="confete";
+    c.style.left=(Math.random()*100)+"vw";
+    c.style.background=cores[i%cores.length];
+    c.style.animationDuration=(1.8+Math.random()*1.8)+"s";
+    c.style.animationDelay=(Math.random()*0.5)+"s";
+    document.body.appendChild(c);
+    (function(el){ setTimeout(function(){ el.remove(); },4500); })(c);
+  }
+}
+function voltarMenu(){
+  clearInterval(timer); timer=null; pararVoz();
+  window.location.href="index.html";
+}
+function falarInstrucoes(){
+  falar("Mímica! Só quem vai imitar olha a palavra secreta na TV. "+
+        "Depois imite sem falar, só com o corpo e gestos. "+
+        "Os outros gritam o palpite. Quando acertarem, o adulto aperta o OK. "+
+        "Use as setas do controle para escolher e o OK para confirmar.");
+}
+
+/* ---------- botões ---------- */
+$("btnJogar").addEventListener("click",function(){ somOk(); proximaPalavra(); });
+$("btnOuvir").addEventListener("click",function(){ instrucoesFaladas=true; falarInstrucoes(); });
+$("btnComecar").addEventListener("click",comecarMimica);
+$("btnTrocar").addEventListener("click",function(){ somOk(); proximaPalavra(); });
+$("btnAcertou").addEventListener("click",function(){ if(timer) encerrar(true); });
+$("btnPular").addEventListener("click",function(){
+  clearInterval(timer); timer=null; somOk(); proximaPalavra();
+});
+$("btnPausar").addEventListener("click",function(){
+  pausado=!pausado;
+  this.textContent=pausado?"▶ Continuar":"⏸ Pausar";
+  falar(pausado?"Pausado.":"Valendo de novo!");
+  somOk();
+});
+$("btnProxima").addEventListener("click",function(){ somOk(); proximaPalavra(); });
+$("tempoMenos").addEventListener("click",function(){ ajustarTempo(-10); });
+$("tempoMais").addEventListener("click",function(){ ajustarTempo(10); });
+
+var botoesSom=document.querySelectorAll(".btnSom");
+for(var i=0;i<botoesSom.length;i++){
+  botoesSom[i].addEventListener("click",function(){
+    somLigado=!somLigado;
+    for(var j=0;j<botoesSom.length;j++)
+      botoesSom[j].textContent=somLigado?"🔔 Som: ligado":"🔕 Som: desligado";
+    if(somLigado){ garantirAudio(); iniciarMusica(); somOk(); }
+    else { pararMusica(); pararVoz(); }
+  });
+}
+var botoesVoltar=document.querySelectorAll(".btnVoltar");
+for(var k=0;k<botoesVoltar.length;k++)
+  botoesVoltar[k].addEventListener("click",voltarMenu);
+
+/* início: foco no Jogar e tenta falar as instruções (se a TV permitir) */
+embaralhar();
+window.addEventListener("load",function(){
+  $("btnJogar").focus();
+  setTimeout(function(){
+    if(!instrucoesFaladas){ instrucoesFaladas=true; falarInstrucoes(); }
+  },600);
+});
+</script>
+</body>
+</html>

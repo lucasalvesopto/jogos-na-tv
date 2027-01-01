@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memória de Cores e Sons — Jogos na TV</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    font-family:"Trebuchet MS","Comic Sans MS",Verdana,Arial,sans-serif;
+    background:radial-gradient(120% 120% at 50% 0%,#3b2a8f 0%,#241a63 55%,#150f3d 100%);
+    color:#fff;overflow:hidden;
+    display:flex;flex-direction:column;
+    padding:2.2vh 3vw;
+  }
+  /* ---------- topo ---------- */
+  header{display:flex;align-items:center;justify-content:space-between;gap:2vw}
+  h1{
+    font-size:clamp(26px,4.6vw,64px);font-weight:900;letter-spacing:.5px;
+    text-shadow:0 4px 0 rgba(0,0,0,.35);
+  }
+  h1 .c1{color:#ff5a5a}h1 .c2{color:#ffd23f}h1 .c3{color:#4dd0e1}h1 .c4{color:#7ee081}
+  .topo-botoes{display:flex;gap:1vw;flex-shrink:0}
+  /* ---------- botões (foco bem visível p/ controle remoto) ---------- */
+  button,a.botao{
+    font-family:inherit;font-weight:900;cursor:pointer;text-decoration:none;
+    border:5px solid rgba(255,255,255,.35);border-radius:999px;
+    background:rgba(255,255,255,.14);color:#fff;
+    padding:1.4vh 2.2vw;font-size:clamp(17px,2vw,30px);
+    transition:transform .12s,background .12s,border-color .12s;
+    outline:none;display:inline-block;text-align:center;
+  }
+  button:focus,a.botao:focus{
+    border-color:#fff;background:#ffd23f;color:#241a63;
+    transform:scale(1.09);
+    box-shadow:0 0 0 6px #ff5a5a,0 14px 34px rgba(0,0,0,.5);
+  }
+  button:disabled{opacity:.35}
+  .principal{background:#ff5a5a;border-color:#ffb3b3;font-size:clamp(24px,3.2vw,46px);padding:2vh 3.4vw}
+  .principal:focus{background:#ffd23f;color:#241a63}
+  .verde{background:#2fa84f;border-color:#9be7ae}
+  .verde:focus{background:#ffd23f;color:#241a63}
+  /* ---------- telas ---------- */
+  main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.6vh;min-height:0}
+  .oculta{display:none!important}
+  .instrucoes{
+    font-size:clamp(24px,3.4vw,50px);font-weight:800;text-align:center;
+    line-height:1.3;max-width:92vw;text-shadow:0 3px 0 rgba(0,0,0,.35);
+  }
+  .instrucoes b{color:#ffd23f}
+  .linha-botoes{display:flex;gap:1.6vw;flex-wrap:wrap;justify-content:center}
+  /* ---------- animação de demonstração ---------- */
+  .demo{display:flex;align-items:center;gap:2.4vw}
+  .demo .bola{
+    width:clamp(70px,11vw,170px);height:clamp(70px,11vw,170px);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:clamp(30px,4.5vw,64px);font-weight:900;color:#fff;
+    border:6px solid rgba(255,255,255,.55);
+    animation:pulsa 2.7s infinite;
+  }
+  .demo .b1{background:#e53935;animation-delay:0s}
+  .demo .b2{background:#1e88e5;animation-delay:.9s}
+  .demo .b3{background:#43a047;animation-delay:1.8s}
+  .demo .seta{font-size:clamp(30px,4vw,58px);color:#ffd23f;font-weight:900}
+  @keyframes pulsa{
+    0%,22%{transform:scale(1);box-shadow:none;filter:brightness(.75)}
+    10%{transform:scale(1.28);box-shadow:0 0 55px 14px rgba(255,255,255,.75);filter:brightness(1.35)}
+    32%,100%{transform:scale(1);box-shadow:none;filter:brightness(.75)}
+  }
+  /* ---------- jogo ---------- */
+  #info-rodada{
+    font-size:clamp(20px,2.6vw,38px);font-weight:900;color:#ffd23f;
+    background:rgba(0,0,0,.3);border-radius:999px;padding:.8vh 2.4vw;
+  }
+  #status{
+    font-size:clamp(28px,4.2vw,60px);font-weight:900;text-align:center;
+    min-height:1.25em;text-shadow:0 4px 0 rgba(0,0,0,.35);
+  }
+  #grade{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:2vh 1.6vw;
+    width:min(92vw,150vh);
+  }
+  .cor{
+    border-radius:3.2vh;border:6px solid rgba(255,255,255,.4);
+    padding:2.6vh 1vw;text-align:center;
+    font-size:clamp(22px,3.4vw,50px);font-weight:900;color:#fff;
+    text-shadow:0 3px 0 rgba(0,0,0,.4);
+    filter:brightness(.62) saturate(.85);
+    transition:transform .15s,filter .15s,box-shadow .15s;
+  }
+  .cor.acesa{
+    filter:brightness(1.3) saturate(1.25);transform:scale(1.1);
+    border-color:#fff;box-shadow:0 0 60px 16px rgba(255,255,255,.8);
+  }
+  footer{
+    text-align:center;font-size:clamp(15px,1.7vw,25px);font-weight:700;
+    color:rgba(255,255,255,.85);padding-top:1.4vh;
+  }
+  footer b{color:#ffd23f}
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="c1">Memória</span> <span class="c2">de</span> <span class="c3">Cores</span> <span class="c2">e</span> <span class="c4">Sons</span></h1>
+  <div class="topo-botoes">
+    <button id="btn-som" data-nav data-fala="Botão de som">🔊 Som ligado</button>
+    <a class="botao" href="index.html" data-nav data-fala="Voltar para o menu de jogos">⬅ Menu</a>
+  </div>
+</header>
+
+<main>
+  <!-- ===== TELA DE INSTRUÇÕES ===== -->
+  <section id="tela-inicio" style="display:flex;flex-direction:column;align-items:center;gap:3vh">
+    <div class="demo" aria-hidden="true">
+      <div class="bola b1">1</div><div class="seta">➜</div>
+      <div class="bola b2">2</div><div class="seta">➜</div>
+      <div class="bola b3">3</div>
+    </div>
+    <p class="instrucoes">
+      A TV vai mostrar e falar uma <b>sequência de cores</b>.<br>
+      Prestem muita atenção… depois <b>repitam gritando ou apontando</b>, na mesma ordem!<br>
+      A cada acerto, a sequência <b>cresce</b>. Quem tem a memória mais forte?
+    </p>
+    <div class="linha-botoes">
+      <button id="btn-comecar" class="principal" data-nav data-fala="Começar o jogo">▶ Começar</button>
+      <button id="btn-ouvir" data-nav data-fala="Ouvir as instruções de novo">🗣 Ouvir instruções</button>
+    </div>
+  </section>
+
+  <!-- ===== TELA DO JOGO ===== -->
+  <section id="tela-jogo" class="oculta" style="display:flex;flex-direction:column;align-items:center;gap:2.2vh;width:100%">
+    <div id="info-rodada">Rodada 1</div>
+    <div id="status">Preparem-se…</div>
+    <div id="grade"></div>
+    <div class="linha-botoes">
+      <button id="btn-repetir" data-nav data-fala="Repetir a sequência">🔁 Repetir</button>
+      <button id="btn-acertou" class="verde" data-nav data-fala="Acertaram! Próxima rodada">✔ Acertaram!</button>
+      <button id="btn-errou" data-nav data-fala="Erraram, recomeçar">✖ Erraram</button>
+    </div>
+  </section>
+</main>
+
+<footer>Use as <b>setas</b> do controle para escolher e aperte <b>OK</b> para confirmar</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= dados ================= */
+  var CORES = [
+    {nome:"Vermelho", fundo:"#e53935", freq:523.25},
+    {nome:"Azul",     fundo:"#1e88e5", freq:587.33},
+    {nome:"Verde",    fundo:"#43a047", freq:659.25},
+    {nome:"Amarelo",  fundo:"#f9a825", freq:783.99},
+    {nome:"Roxo",     fundo:"#8e24aa", freq:880.00},
+    {nome:"Laranja",  fundo:"#fb8c00", freq:1046.50}
+  ];
+  var INSTRUCOES = "Memória de Cores e Sons! A TV vai mostrar e falar uma sequência de cores. " +
+    "Prestem muita atenção. Depois, repitam gritando ou apontando, na mesma ordem. " +
+    "A cada acerto, a sequência cresce. Quem tem a memória mais forte? Apertem Começar!";
+
+  var sequencia = [], rodada = 1, mostrando = false, somLigado = true;
+  var interagiu = false, token = 0;
+
+  var $ = function(id){ return document.getElementById(id); };
+  var telaInicio = $("tela-inicio"), telaJogo = $("tela-jogo");
+  var statusEl = $("status"), infoEl = $("info-rodada"), grade = $("grade");
+  var btnSom = $("btn-som");
+
+  /* monta os cartões de cor */
+  var cartoes = CORES.map(function(c){
+    var d = document.createElement("div");
+    d.className = "cor"; d.style.background = c.fundo; d.textContent = c.nome;
+    grade.appendChild(d);
+    return d;
+  });
+
+  /* ================= voz (se a TV não tiver, segue só com texto) ================= */
+  function falar(texto, interromper){
+    if(!somLigado || !("speechSynthesis" in window)) return;
+    try{
+      if(interromper !== false) window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(texto);
+      u.lang = "pt-BR"; u.rate = 0.95; u.pitch = 1.1;
+      var vozes = window.speechSynthesis.getVoices() || [];
+      for(var i=0;i<vozes.length;i++){
+        if(vozes[i].lang && vozes[i].lang.toLowerCase().indexOf("pt") === 0){ u.voice = vozes[i]; break; }
+      }
+      window.speechSynthesis.speak(u);
+    }catch(e){ /* sem voz: o jogo continua com texto e sons */ }
+  }
+
+  /* ================= sons sintetizados (Web Audio, sem arquivos) ================= */
+  var ctx = null;
+  function audio(){
+    if(!ctx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      ctx = new AC();
+    }
+    if(ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  function tom(freq, dur, tipo, volume, atraso){
+    if(!somLigado) return;
+    var ac = audio(); if(!ac) return;
+    var t = ac.currentTime + (atraso || 0);
+    var osc = ac.createOscillator(), g = ac.createGain();
+    osc.type = tipo || "sine"; osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(volume || 0.22, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  }
+  function somClique(){ tom(880, .12, "triangle", .15); }
+  function somAcerto(){ [523.25,659.25,783.99,1046.5].forEach(function(f,i){ tom(f,.35,"triangle",.22,i*.13); }); }
+  function somErro(){ [392,329.63,261.63].forEach(function(f,i){ tom(f,.35,"sine",.2,i*.18); }); }
+  function somComecar(){ [523.25,783.99].forEach(function(f,i){ tom(f,.3,"triangle",.2,i*.15); }); }
+
+  /* musiquinha infantil de fundo, bem baixinho */
+  var MELODIA = [523.25,659.25,783.99,659.25, 587.33,659.25,523.25,0,
+                 523.25,659.25,783.99,1046.5, 880,783.99,659.25,0];
+  var passoMusica = 0, timerMusica = null;
+  function tocarMusica(){
+    if(timerMusica) return;
+    timerMusica = setInterval(function(){
+      if(!somLigado || mostrando || document.hidden) return;
+      var f = MELODIA[passoMusica % MELODIA.length]; passoMusica++;
+      if(f) tom(f, .42, "triangle", .035);
+    }, 430);
+  }
+
+  /* ================= jogo ================= */
+  function esperar(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function corAleatoria(){
+    var i;
+    do{ i = Math.floor(Math.random() * CORES.length); }
+    while(sequencia.length && i === sequencia[sequencia.length-1]);
+    return i;
+  }
+  function atualizarInfo(){
+    infoEl.textContent = "Rodada " + rodada + "  •  " + sequencia.length + " cores na sequência";
+  }
+  function travarBotoes(travar){
+    ["btn-repetir","btn-acertou","btn-errou"].forEach(function(id){ $(id).disabled = travar; });
+  }
+
+  async function mostrarSequencia(){
+    var meu = ++token;
+    mostrando = true; travarBotoes(true); atualizarInfo();
+    statusEl.textContent = "👀 Olhem e escutem…";
+    falar("Rodada " + rodada + ". Olhem e escutem!");
+    await esperar(1700);
+    for(var i=0;i<sequencia.length;i++){
+      if(meu !== token) return;
+      var idx = sequencia[i];
+      cartoes[idx].classList.add("acesa");
+      tom(CORES[idx].freq, .65, "sine", .28);
+      falar(CORES[idx].nome);
+      await esperar(950);
+      cartoes[idx].classList.remove("acesa");
+      await esperar(260);
+    }
+    if(meu !== token) return;
+    mostrando = false; travarBotoes(false);
+    statusEl.textContent = "🗣 Agora vocês! Repitam na ordem!";
+    falar("Agora vocês! Repitam a sequência gritando ou apontando!");
+    $("btn-acertou").focus();
+  }
+
+  function novoJogo(){
+    rodada = 1; sequencia = [corAleatoria(), corAleatoria(), corAleatoria()];
+    mostrarSequencia();
+  }
+
+  $("btn-comecar").addEventListener("click", function(){
+    somComecar();
+    telaInicio.classList.add("oculta");
+    telaJogo.classList.remove("oculta");
+    novoJogo();
+  });
+  $("btn-ouvir").addEventListener("click", function(){ somClique(); falar(INSTRUCOES); });
+  $("btn-repetir").addEventListener("click", function(){ if(!mostrando) mostrarSequencia(); });
+  $("btn-acertou").addEventListener("click", async function(){
+    if(mostrando) return;
+    var meu = ++token; mostrando = true; travarBotoes(true);
+    somAcerto();
+    statusEl.textContent = "🎉 Muito bem! Vocês acertaram!";
+    falar("Muito bem! Vocês acertaram! A sequência vai crescer!");
+    rodada++; sequencia.push(corAleatoria());
+    await esperar(2400);
+    if(meu === token) mostrarSequencia();
+  });
+  $("btn-errou").addEventListener("click", async function(){
+    if(mostrando) return;
+    var meu = ++token; mostrando = true; travarBotoes(true);
+    somErro();
+    statusEl.textContent = "😊 Ops! Vamos tentar de novo!";
+    falar("Ops! Não foi dessa vez. Vamos recomeçar, vocês conseguem!");
+    await esperar(2600);
+    if(meu === token) novoJogo();
+  });
+  btnSom.addEventListener("click", function(){
+    somLigado = !somLigado;
+    btnSom.textContent = somLigado ? "🔊 Som ligado" : "🔇 Som desligado";
+    if(!somLigado && "speechSynthesis" in window){
+      try{ window.speechSynthesis.cancel(); }catch(e){}
+    }
+    if(somLigado){ somClique(); falar("Som ligado!"); }
+  });
+
+  /* ================= navegação por setas + OK ================= */
+  function focaveis(){
+    return Array.prototype.slice.call(document.querySelectorAll("[data-nav]"))
+      .filter(function(el){ return !el.disabled && el.offsetParent !== null; });
+  }
+  function moverFoco(dx, dy){
+    var lista = focaveis(); if(!lista.length) return;
+    var atual = document.activeElement;
+    if(lista.indexOf(atual) === -1){ lista[0].focus(); return; }
+    var r = atual.getBoundingClientRect();
+    var cx = r.left + r.width/2, cy = r.top + r.height/2;
+    var melhor = null, melhorNota = Infinity;
+    lista.forEach(function(el){
+      if(el === atual) return;
+      var q = el.getBoundingClientRect();
+      var vx = (q.left + q.width/2) - cx, vy = (q.top + q.height/2) - cy;
+      if(dx && Math.sign(vx) !== dx) return;
+      if(dy && Math.sign(vy) !== dy) return;
+      var nota = Math.abs(dx ? vx : vy) + Math.abs(dx ? vy : vx) * 2.5;
+      if(nota < melhorNota){ melhorNota = nota; melhor = el; }
+    });
+    if(melhor){
+      melhor.focus(); somClique();
+      if(interagiu && melhor.dataset.fala) falar(melhor.dataset.fala);
+    }
+  }
+  function primeiraInteracao(){
+    if(interagiu) return;
+    interagiu = true;
+    audio(); tocarMusica();
+  }
+  document.addEventListener("keydown", function(e){
+    primeiraInteracao();
+    var k = e.key;
+    if(k === "ArrowLeft"){ e.preventDefault(); moverFoco(-1,0); }
+    else if(k === "ArrowRight"){ e.preventDefault(); moverFoco(1,0); }
+    else if(k === "ArrowUp"){ e.preventDefault(); moverFoco(0,-1); }
+    else if(k === "ArrowDown"){ e.preventDefault(); moverFoco(0,1); }
+    else if(k === "Escape" || k === "Backspace"){ window.location.href = "index.html"; }
+    /* Enter/OK: o botão focado já recebe o clique nativo */
+  });
+  document.addEventListener("pointerdown", primeiraInteracao);
+
+  /* início: foco no Começar e tenta falar as instruções */
+  $("btn-comecar").focus();
+  if("speechSynthesis" in window){
+    window.speechSynthesis.getVoices();
+    setTimeout(function(){ if(!interagiu) falar(INSTRUCOES); }, 700);
+  }
+})();
+</script>
+</body>
+</html>

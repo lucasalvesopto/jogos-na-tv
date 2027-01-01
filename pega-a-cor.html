@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pega a Cor — Jogos na TV</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:"Comic Sans MS","Chalkboard SE","Segoe UI",Arial,sans-serif;
+    background:linear-gradient(160deg,#283593 0%,#6a1b9a 55%,#ad1457 100%);
+    color:#fff;text-align:center;
+    -webkit-user-select:none;user-select:none;
+  }
+  .tela{display:none;height:100vh;width:100vw;padding:3vh 4vw;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh}
+  .tela.ativa{display:flex}
+
+  h1{font-size:11vh;line-height:1;text-shadow:0 .6vh 0 rgba(0,0,0,.35);letter-spacing:.02em}
+  h1 .c1{color:#ffeb3b} h1 .c2{color:#69f0ae} h1 .c3{color:#40c4ff} h1 .c4{color:#ff8a80}
+  .instrucao{font-size:5.2vh;line-height:1.25;font-weight:bold;text-shadow:0 .35vh 0 rgba(0,0,0,.35);max-width:92vw}
+  .instrucao b{color:#ffeb3b}
+
+  /* ---------- animação de demonstração ---------- */
+  .demo{position:relative;width:min(80vw,900px);height:20vh;background:rgba(255,255,255,.14);
+        border:.5vh solid rgba(255,255,255,.45);border-radius:3vh;overflow:hidden}
+  .demo .chao{position:absolute;left:0;right:0;bottom:3.2vh;height:.7vh;background:rgba(255,255,255,.55);border-radius:1vh}
+  .demo .corredor{position:absolute;bottom:3.6vh;left:4%;font-size:11vh;line-height:1;
+                  animation:correr 2.6s ease-in-out infinite}
+  .demo .alvo{position:absolute;bottom:4.4vh;right:6%;width:11vh;height:11vh;border-radius:50%;
+              background:#e53935;border:.8vh solid #fff;animation:pulsar 2.6s ease-in-out infinite}
+  .demo .alvo::after{content:"✋";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:5.5vh;opacity:0;animation:mao 2.6s ease-in-out infinite}
+  @keyframes correr{
+    0%{left:4%;transform:scaleX(1) translateY(0)}
+    18%{transform:scaleX(1) translateY(-1.6vh)}
+    36%{transform:scaleX(1) translateY(0)}
+    54%{transform:scaleX(1) translateY(-1.6vh)}
+    72%,100%{left:66%;transform:scaleX(1) translateY(0)}
+  }
+  @keyframes pulsar{0%,68%{transform:scale(1)}82%{transform:scale(1.22)}100%{transform:scale(1)}}
+  @keyframes mao{0%,70%{opacity:0}84%,100%{opacity:1}}
+
+  /* ---------- botões (controle remoto) ---------- */
+  .botoes{display:flex;flex-wrap:wrap;gap:2vh;justify-content:center;align-items:center}
+  button{
+    font-family:inherit;font-weight:bold;cursor:pointer;color:#263238;
+    background:#fff;border:.6vh solid rgba(0,0,0,.18);border-radius:999px;
+    font-size:4.2vh;padding:1.6vh 4.2vh;box-shadow:0 .8vh 0 rgba(0,0,0,.35);
+    transition:transform .12s ease,background .12s ease;
+  }
+  button.grande{font-size:6vh;padding:2vh 6vh;background:#ffeb3b;color:#4e342e}
+  button:focus,button.foco{
+    outline:none;background:#69f0ae;color:#10241a;transform:scale(1.14);
+    border-color:#fff;box-shadow:0 0 0 1vh #ffeb3b,0 1.2vh 0 rgba(0,0,0,.4);
+  }
+  .dica{font-size:3vh;opacity:.92;font-weight:bold;text-shadow:0 .25vh 0 rgba(0,0,0,.4)}
+
+  /* ---------- contagem ---------- */
+  #tela-contagem{background:transparent}
+  #numero-contagem{font-size:52vh;line-height:1;font-weight:bold;color:#ffeb3b;
+                   text-shadow:0 1.4vh 0 rgba(0,0,0,.4);animation:zoom .9s ease both}
+  #texto-contagem{font-size:6vh;font-weight:bold;text-shadow:0 .4vh 0 rgba(0,0,0,.4)}
+  @keyframes zoom{0%{transform:scale(.3);opacity:0}45%{transform:scale(1.18);opacity:1}100%{transform:scale(1);opacity:1}}
+
+  /* ---------- jogo ---------- */
+  #tela-jogo{transition:background .35s ease;justify-content:space-between;padding-top:4vh}
+  #rodada{font-size:4vh;font-weight:bold;background:rgba(0,0,0,.32);padding:1vh 3.4vh;border-radius:999px}
+  #grito{font-size:7vh;font-weight:bold;text-shadow:0 .5vh 0 rgba(0,0,0,.35)}
+  #nome-cor{font-size:24vh;line-height:1;font-weight:bold;text-transform:uppercase;
+            text-shadow:0 1vh 0 rgba(0,0,0,.35);animation:zoom .55s ease both}
+  #ordem{font-size:5.4vh;font-weight:bold;text-shadow:0 .4vh 0 rgba(0,0,0,.35)}
+  #tela-jogo .botoes{margin-bottom:1vh}
+</style>
+</head>
+<body>
+
+<!-- ======== TELA INICIAL / INSTRUÇÕES ======== -->
+<section id="tela-inicio" class="tela ativa">
+  <h1><span class="c1">PEGA</span> <span class="c2">A</span> <span class="c3">CO</span><span class="c4">R!</span> 🎨</h1>
+
+  <div class="demo" aria-hidden="true">
+    <div class="chao"></div>
+    <div class="corredor">🏃</div>
+    <div class="alvo"></div>
+  </div>
+
+  <p class="instrucao">A TV vai mostrar e falar uma cor.<br>
+     <b>Corre e toca</b> em alguma coisa dessa cor na sala! ✋</p>
+
+  <div class="botoes">
+    <button id="btn-comecar" class="grande">▶ Começar</button>
+    <button id="btn-ouvir">🔊 Ouvir instruções</button>
+    <button class="btn-som">🎵 Som: ligado</button>
+    <button class="btn-voltar">⬅ Voltar</button>
+  </div>
+  <p class="dica">Use as setas do controle para escolher e aperte OK</p>
+</section>
+
+<!-- ======== CONTAGEM 3-2-1 ======== -->
+<section id="tela-contagem" class="tela">
+  <div id="texto-contagem">Prepara…</div>
+  <div id="numero-contagem">3</div>
+</section>
+
+<!-- ======== JOGO ======== -->
+<section id="tela-jogo" class="tela">
+  <div id="rodada">Rodada 1</div>
+  <div>
+    <div id="grito">Pega a cor…</div>
+    <div id="nome-cor">VERMELHA</div>
+    <div id="ordem">Corre e toca em algo dessa cor! 🏃✋</div>
+  </div>
+  <div class="botoes">
+    <button id="btn-proxima" class="grande">➡ Próxima cor</button>
+    <button id="btn-repetir">🔊 Repetir</button>
+    <button class="btn-som">🎵 Som: ligado</button>
+    <button class="btn-voltar">⬅ Voltar</button>
+  </div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- cores ---------------- */
+  var CORES = [
+    {nome:"vermelha", fundo:"#e53935", texto:"#ffffff"},
+    {nome:"azul",     fundo:"#1e88e5", texto:"#ffffff"},
+    {nome:"amarela",  fundo:"#fdd835", texto:"#4e342e"},
+    {nome:"verde",    fundo:"#43a047", texto:"#ffffff"},
+    {nome:"laranja",  fundo:"#fb8c00", texto:"#ffffff"},
+    {nome:"rosa",     fundo:"#ec407a", texto:"#ffffff"},
+    {nome:"roxa",     fundo:"#8e24aa", texto:"#ffffff"},
+    {nome:"branca",   fundo:"#fafafa", texto:"#37474f"},
+    {nome:"preta",    fundo:"#263238", texto:"#ffffff"},
+    {nome:"marrom",   fundo:"#795548", texto:"#ffffff"},
+    {nome:"cinza",    fundo:"#90a4ae", texto:"#263238"}
+  ];
+
+  var telaInicio   = document.getElementById("tela-inicio");
+  var telaContagem = document.getElementById("tela-contagem");
+  var telaJogo     = document.getElementById("tela-jogo");
+  var numeroEl     = document.getElementById("numero-contagem");
+  var textoContEl  = document.getElementById("texto-contagem");
+  var nomeCorEl    = document.getElementById("nome-cor");
+  var rodadaEl     = document.getElementById("rodada");
+
+  var somLigado = true;
+  var rodada = 0;
+  var corAtual = null;
+  var contando = false;
+
+  /* ---------------- voz (speechSynthesis pt-BR) ---------------- */
+  function falar(texto, velocidade){
+    if(!somLigado) return;
+    try{
+      if(!("speechSynthesis" in window)) return; /* TV sem voz: só texto */
+      window.speechSynthesis.cancel();
+      var fala = new SpeechSynthesisUtterance(texto);
+      fala.lang = "pt-BR";
+      fala.rate = velocidade || 0.95;
+      fala.pitch = 1.15;
+      var vozes = window.speechSynthesis.getVoices() || [];
+      for(var i=0;i<vozes.length;i++){
+        if(vozes[i].lang && vozes[i].lang.toLowerCase().indexOf("pt") === 0){
+          fala.voice = vozes[i]; break;
+        }
+      }
+      window.speechSynthesis.speak(fala);
+    }catch(e){ /* sem voz, o jogo continua no texto */ }
+  }
+  if("speechSynthesis" in window){
+    try{ window.speechSynthesis.getVoices(); }catch(e){}
+  }
+
+  var INSTRUCOES = "Pega a cor! A TV vai mostrar e falar uma cor. " +
+                   "Corre e toca em alguma coisa dessa cor na sala. " +
+                   "Quando todo mundo tocar, o adulto aperta OK para a próxima cor.";
+
+  /* ---------------- sons (Web Audio API, sem arquivos) ---------------- */
+  var audioCtx = null;
+  function garantirAudio(){
+    if(!audioCtx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      try{ audioCtx = new AC(); }catch(e){ return null; }
+    }
+    if(audioCtx.state === "suspended"){ audioCtx.resume(); }
+    return audioCtx;
+  }
+  function tom(freq, dur, tipo, volume, atraso){
+    if(!somLigado) return;
+    var ctx = garantirAudio(); if(!ctx) return;
+    var t = ctx.currentTime + (atraso || 0);
+    var osc = ctx.createOscillator();
+    var ganho = ctx.createGain();
+    osc.type = tipo || "sine";
+    osc.frequency.value = freq;
+    ganho.gain.setValueAtTime(volume || 0.12, t);
+    ganho.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(ganho); ganho.connect(ctx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+  function somFoco(){ tom(660, 0.09, "triangle", 0.06); }
+  function somOk(){ tom(523,0.12,"triangle",0.12); tom(784,0.18,"triangle",0.12,0.1); }
+  function somContagem(final){
+    if(final){ tom(1047,0.35,"triangle",0.16); }
+    else{ tom(587,0.16,"triangle",0.13); }
+  }
+  function fanfarra(){
+    var notas=[523,659,784,1047];
+    for(var i=0;i<notas.length;i++) tom(notas[i],0.22,"triangle",0.13,i*0.11);
+  }
+
+  /* musiquinha infantil em loop (melodia sintetizada, bem baixinho) */
+  var MELODIA=[523,659,784,659, 880,784,659,587, 523,659,784,880, 784,659,587,523];
+  var passoMusica=0, timerMusica=null;
+  function iniciarMusica(){
+    if(timerMusica || !somLigado) return;
+    timerMusica=setInterval(function(){
+      if(!somLigado) return;
+      tom(MELODIA[passoMusica % MELODIA.length],0.34,"triangle",0.035);
+      passoMusica++;
+    },420);
+  }
+  function pararMusica(){
+    if(timerMusica){ clearInterval(timerMusica); timerMusica=null; }
+  }
+
+  /* ---------------- telas ---------------- */
+  function mostrar(tela, botaoFoco){
+    [telaInicio,telaContagem,telaJogo].forEach(function(t){
+      t.classList.toggle("ativa", t===tela);
+    });
+    if(botaoFoco){ botaoFoco.focus(); }
+  }
+
+  /* ---------------- jogo ---------------- */
+  function sortearCor(){
+    var cor;
+    do{ cor = CORES[Math.floor(Math.random()*CORES.length)]; }
+    while(corAtual && cor.nome === corAtual.nome && CORES.length > 1);
+    return cor;
+  }
+
+  function mostrarCor(){
+    corAtual = sortearCor();
+    rodada++;
+    rodadaEl.textContent = "Rodada " + rodada;
+    telaJogo.style.background = corAtual.fundo;
+    telaJogo.style.color = corAtual.texto;
+    nomeCorEl.textContent = corAtual.nome;
+    nomeCorEl.style.animation = "none";
+    void nomeCorEl.offsetWidth; /* reinicia a animação */
+    nomeCorEl.style.animation = "";
+    mostrar(telaJogo, document.getElementById("btn-proxima"));
+    fanfarra();
+    falar("Pega a cor " + corAtual.nome + "!");
+  }
+
+  function contagemEComeca(){
+    if(contando) return;
+    contando = true;
+    mostrar(telaContagem, null);
+    var numeros = ["3","2","1"];
+    var i = 0;
+    function passo(){
+      if(i < numeros.length){
+        textoContEl.textContent = i===0 ? "Prepara…" : (i===1 ? "Aponta…" : "Já vai…");
+        numeroEl.textContent = numeros[i];
+        numeroEl.style.animation = "none";
+        void numeroEl.offsetWidth;
+        numeroEl.style.animation = "";
+        somContagem(false);
+        falar(numeros[i], 1.0);
+        i++;
+        setTimeout(passo, 950);
+      }else{
+        numeroEl.textContent = "VAI!";
+        textoContEl.textContent = "Corre! 🏃";
+        somContagem(true);
+        setTimeout(function(){
+          contando = false;
+          mostrarCor();
+        }, 550);
+      }
+    }
+    passo();
+  }
+
+  /* ---------------- botões ---------------- */
+  document.getElementById("btn-comecar").addEventListener("click", function(){
+    garantirAudio(); iniciarMusica(); somOk();
+    contagemEComeca();
+  });
+  document.getElementById("btn-ouvir").addEventListener("click", function(){
+    garantirAudio(); iniciarMusica();
+    falar(INSTRUCOES);
+  });
+  document.getElementById("btn-proxima").addEventListener("click", function(){
+    garantirAudio(); iniciarMusica(); somOk();
+    contagemEComeca();
+  });
+  document.getElementById("btn-repetir").addEventListener("click", function(){
+    garantirAudio();
+    if(corAtual) falar("Pega a cor " + corAtual.nome + "!");
+  });
+
+  var botoesSom = document.querySelectorAll(".btn-som");
+  function atualizarBotoesSom(){
+    botoesSom.forEach(function(b){
+      b.textContent = somLigado ? "🎵 Som: ligado" : "🔇 Som: desligado";
+    });
+  }
+  botoesSom.forEach(function(b){
+    b.addEventListener("click", function(){
+      somLigado = !somLigado;
+      atualizarBotoesSom();
+      if(somLigado){ garantirAudio(); iniciarMusica(); somOk(); }
+      else{
+        pararMusica();
+        try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){}
+      }
+    });
+  });
+
+  document.querySelectorAll(".btn-voltar").forEach(function(b){
+    b.addEventListener("click", function(){ voltar(); });
+  });
+  function voltar(){
+    pararMusica();
+    try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){}
+    window.location.href = "index.html";
+  }
+
+  /* ---------------- navegação por setas + OK ---------------- */
+  function botoesVisiveis(){
+    var lista = [];
+    document.querySelectorAll("button").forEach(function(b){
+      if(b.offsetParent !== null) lista.push(b);
+    });
+    return lista;
+  }
+  function moverFoco(direcao){
+    var botoes = botoesVisiveis();
+    if(!botoes.length) return;
+    var atual = document.activeElement;
+    if(botoes.indexOf(atual) === -1){ botoes[0].focus(); return; }
+    var rAtual = atual.getBoundingClientRect();
+    var cx = rAtual.left + rAtual.width/2, cy = rAtual.top + rAtual.height/2;
+    var melhor = null, melhorNota = Infinity;
+    botoes.forEach(function(b){
+      if(b === atual) return;
+      var r = b.getBoundingClientRect();
+      var bx = r.left + r.width/2, by = r.top + r.height/2;
+      var dx = bx - cx, dy = by - cy;
+      var ok = (direcao==="esquerda" && dx < -4) || (direcao==="direita" && dx > 4) ||
+               (direcao==="cima" && dy < -4)     || (direcao==="baixo" && dy > 4);
+      if(!ok) return;
+      var principal = (direcao==="esquerda"||direcao==="direita") ? Math.abs(dx) : Math.abs(dy);
+      var lateral   = (direcao==="esquerda"||direcao==="direita") ? Math.abs(dy) : Math.abs(dx);
+      var nota = principal + lateral * 2.5;
+      if(nota < melhorNota){ melhorNota = nota; melhor = b; }
+    });
+    if(melhor){ melhor.focus(); somFoco(); }
+  }
+
+  document.addEventListener("keydown", function(e){
+    var tecla = e.key || "";
+    var codigo = e.keyCode || e.which || 0;
+    if(tecla==="ArrowLeft"  || codigo===37){ e.preventDefault(); garantirAudio(); moverFoco("esquerda"); }
+    else if(tecla==="ArrowRight" || codigo===39){ e.preventDefault(); garantirAudio(); moverFoco("direita"); }
+    else if(tecla==="ArrowUp"    || codigo===38){ e.preventDefault(); garantirAudio(); moverFoco("cima"); }
+    else if(tecla==="ArrowDown"  || codigo===40){ e.preventDefault(); garantirAudio(); moverFoco("baixo"); }
+    else if(tecla==="Enter" || codigo===13){
+      garantirAudio();
+      var botoes = botoesVisiveis();
+      if(botoes.indexOf(document.activeElement) === -1 && botoes.length){
+        e.preventDefault(); botoes[0].focus();
+      }
+      /* com botão focado, o OK/Enter clica nele normalmente */
+    }
+    else if(tecla==="Escape" || tecla==="BrowserBack" || codigo===461 || codigo===10009){
+      e.preventDefault(); voltar();
+    }
+  });
+
+  /* foco inicial + tenta falar as instruções ao abrir */
+  document.getElementById("btn-comecar").focus();
+  setTimeout(function(){ falar(INSTRUCOES); }, 600);
+})();
+</script>
+</body>
+</html>
