@@ -1594,10 +1594,12 @@
       var passos = G.passos.map(function (p, i) {
         return "<li><b>" + (i + 1) + "</b><span>" + esc(p) + "</span></li>";
       }).join("");
+      /* só os passos: o "Você escolheu X!" já foi falado no menu,
+         repetir ao abrir o jogo cansa (MP3 só dos passos no mapa) */
       mostrar(
         '<div class="instrucoes">' + mascote(G.anim || "pular", G.cor) +
         '<ol class="passos">' + passos + "</ol></div>",
-        "Você escolheu " + G.nome + "! " + G.passos.join(" ")
+        G.passos.join(" ")
       );
       /* as instruções são lidas automaticamente ao abrir o jogo
          (MP3 gerado; se a TV bloquear autoplay, tocam na primeira
