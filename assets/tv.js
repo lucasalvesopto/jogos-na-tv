@@ -549,23 +549,268 @@
   /* já tinha código nesta aba: reconecta sozinho, sem mostrar nada */
   if (codigoSala) iniciarControleCelular(codigoSala);
 
-  /* ---------------- mascote animado (SVG) ---------------- */
-  function mascote(anim, cor) {
-    return '<svg class="mascote anim-' + anim + '" viewBox="0 0 200 244" role="img" aria-label="Personagem demonstrando a brincadeira" style="--c:' + cor + '">' +
-      '<g class="corpo-todo">' +
-      '<g class="perna perna-e"><rect x="76" y="152" width="18" height="56" rx="9" fill="#2b3a8f"/><ellipse cx="82" cy="214" rx="17" ry="9" fill="#ff5d8f"/></g>' +
-      '<g class="perna perna-d"><rect x="106" y="152" width="18" height="56" rx="9" fill="#2b3a8f"/><ellipse cx="118" cy="214" rx="17" ry="9" fill="#ff5d8f"/></g>' +
+  /* ---------------- mascote animado (SVG) ----------------
+     O boneco tem braços articulados (ombro + cotovelo), pernas com
+     joelho e cabeça que inclina, para DEMONSTRAR cada comando:
+     cada item do jogo pode trazer "pose" e o mascote faz aquela
+     posição (mão no joelho, cotovelo no nariz, pose de sapo...).
+     Ângulos das poses: direção do membro em graus, com 0 = para a
+     direita, 90 = para baixo, -90 = para cima, 180 = para a esquerda.
+     be/bd = [braço, antebraço], pe/pd = [coxa, canela],
+     cima = [inclinar, achatar, descer] do tronco a partir do quadril. */
+  var POSES = {
+    /* --- desafio do corpo --- */
+    "mao-joelho-contrario": { cima: [-18, .78, 14], bd: [118, 128], be: [-150, -130], pe: [-50, 70] },
+    "cotovelo-nariz": { bd: [-124, -35], be: [160, 170], cabeca: 6 },
+    "mao-orelha-girando": { be: [-105, -78], bd: [20, 10], cabeca: -6, mov: "girar" },
+    "mao-orelha": { bd: [-78, -108], be: [150, 140], cabeca: 8, prop: "notas" },
+    "maos-costas-pulando": { be: [112, 88], bd: [68, 92], mov: "pular" },
+    "dedo-queixo-lingua": { bd: [150, -112], be: [150, 140], cabeca: -5, boca: "lingua" },
+    "mao-pe-contrario": { cima: [24, .7, 20], be: [55, 65], bd: [-60, -75], pd: [50, -65] },
+    "bracos-cruzados-um-pe": { be: [35, 22], bd: [145, 158], pd: [-38, 55], mov: "balancar" },
+    "mao-testa-ceu": { bd: [-108, -145], be: [165, 175], cabeca: -12, olhos: "cima" },
+    "aviao-agachado": { be: [176, 182], bd: [4, -2], cima: [0, .86, 16], pe: [-18, 30], pd: [18, -30], mov: "balancar" },
+    "ombro-amigo": { amigo: 1, bd: [12, 2], be: [80, 95], cima: [4, .95, 4] },
+    "sentado-pes": { cima: [0, .85, 26], be: [78, 92], bd: [102, 88], pe: [-58, 62], pd: [58, -62] },
+    "deitado-pedalando": { corpo: "translate(100 148) rotate(-76) scale(.8) translate(-100 -148)", be: [150, 160], bd: [30, 20], mov: "pedalar" },
+    "ponta-pes-ceu": { be: [-118, -102], bd: [-62, -78], corpo: "translate(100 214) scale(1 1.05) translate(-100 -222)", mov: "flutuar" },
+    "mao-coracao": { be: [12, 28], bd: [55, 70], cabeca: 5, prop: "coracao" },
+    "costas": { amigo: 1, corpo: "rotate(-7 100 200)", be: [170, 178], bd: [10, 2] },
+    "ponte": { corpo: "translate(100 214) scale(1 .76) translate(-100 -214)", be: [-155, -92], bd: [-25, -88], cabeca: 14, mov: "tremer" },
+    /* --- imite o animal --- */
+    "sapo": { cima: [0, .8, 20], be: [95, 80], bd: [85, 100], pe: [-45, 70], pd: [45, -70], mov: "pular" },
+    "elefante": { bd: [-30, 55], be: [120, 115], cabeca: 4, mov: "balancar" },
+    "cachorro": { cima: [10, .88, 14], be: [95, 90], bd: [85, 90], cabeca: 10, boca: "lingua", mov: "balancar" },
+    "gato": { be: [-120, -105], bd: [-60, -75], olhos: "fechados", mov: "flutuar" },
+    "macaco": { be: [-110, -70], bd: [35, 20], cabeca: -8, mov: "pular" },
+    "pato": { be: [150, 165], bd: [30, 15], boca: "o", mov: "balancar" },
+    "cavalo": { be: [60, 30], bd: [120, 150], mov: "correr" },
+    "galinha": { be: [165, 95], bd: [15, 85], mov: "balancar" },
+    "leao": { be: [-130, -95], bd: [-50, -85], boca: "o", mov: "tremer" },
+    "peixe": { be: [60, 20], bd: [120, 160], boca: "o", prop: "bolhas", mov: "nadar" },
+    "passarinho": { be: [178, 185], bd: [2, -5], prop: "asas", mov: "voar" },
+    "coelho": { be: [-105, -92], bd: [-75, -88], mov: "pular" },
+    "vaca": { cima: [8, .92, 8], be: [110, 105], bd: [70, 75], cabeca: 12, boca: "o", mov: "balancar" },
+    "caranguejo": { be: [170, 120], bd: [10, 60], pe: [-25, 10], pd: [25, -10], mov: "lado" },
+    "borboleta": { be: [172, 178], bd: [8, 2], prop: "asas", mov: "voar" },
+    "urso": { be: [155, 140], bd: [25, 40], mov: "balancar" },
+    /* --- espelho, espelho meu --- */
+    "arvore": { be: [-118, -104], bd: [-62, -76], mov: "flutuar" },
+    "careta-peixe": { be: [35, 10], bd: [145, 170], boca: "o", olhos: "surpresa" },
+    "coruja": { be: [120, 110], bd: [60, 70], mov: "cabeca" },
+    "asas": { be: [176, 182], bd: [4, -2], mov: "voar" },
+    "sorriso-sono": { be: [100, 90], bd: [80, 90], olhos: "fechados", cabeca: 10, mov: "balancar" },
+    "palmeira": { be: [-115, -100], bd: [-65, -80], mov: "balancar-forte" },
+    "ombros-orelhas": { be: [95, 60], bd: [85, 120], mov: "ombros" },
+    "circulo-ar": { bd: [-70, -20], be: [130, 120], mov: "circulo" },
+    "ponta-pes": { be: [-140, -125], bd: [-40, -55], corpo: "translate(100 214) scale(1 1.04) translate(-100 -220)", mov: "flutuar" },
+    "surpresa-bochechas": { be: [-98, -72], bd: [-82, -108], olhos: "surpresa", boca: "o" },
+    "nadar-devagar": { be: [40, 10], bd: [140, 170], mov: "nadar" },
+    "flor": { be: [-130, -90], bd: [-50, -90], prop: "flor", mov: "flutuar" },
+    /* --- comandos gerais --- */
+    "pular": { be: [-140, -120], bd: [-40, -60], mov: "pular" },
+    "girar": { be: [175, 180], bd: [5, 0], mov: "girar" },
+    "girar-devagar": { be: [175, 180], bd: [5, 0], mov: "girar-lento" },
+    "agachar": { cima: [0, .78, 22], be: [80, 95], bd: [100, 85], pe: [-20, 35], pd: [20, -35], mov: "agachar" },
+    "agachado": { cima: [0, .78, 22], be: [80, 95], bd: [100, 85], pe: [-20, 35], pd: [20, -35] },
+    "palmas": { be: [-60, -25], bd: [-120, -155], mov: "palmas" },
+    "palmas-pular": { be: [-60, -25], bd: [-120, -155], mov: "pular" },
+    "palmas-pe": { be: [-60, -25], bd: [-120, -155], pd: [-18, 8], mov: "bater-pe" },
+    "marchar": { be: [70, 40], bd: [110, 140], mov: "marchar" },
+    "tocar-chao": { cima: [0, .7, 20], be: [85, 90], bd: [95, 90] },
+    "bracos-ceu": { be: [-118, -102], bd: [-62, -78], mov: "flutuar" },
+    "um-pe": { be: [170, 178], bd: [10, 2], pd: [-42, 60], mov: "balancar" },
+    "um-pe-pular": { be: [170, 178], bd: [10, 2], pd: [-42, 60], mov: "pular" },
+    "dancar-pose": { be: [-130, -95], bd: [35, 15], mov: "dancar" },
+    "sentar": { cima: [0, .85, 26], be: [110, 100], bd: [70, 80], pe: [-58, 62], pd: [58, -62] },
+    "levantar": { be: [-118, -102], bd: [-62, -78], mov: "pular" },
+    "piscar": { be: [120, 110], bd: [60, 70], olhos: "fechados", mov: "balancar" },
+    "abracar": { amigo: 1, be: [25, 5], bd: [-5, -25], cima: [6, .97, 2] },
+    "robo": { be: [180, 90], bd: [0, 90], olhos: "surpresa", mov: "robo" },
+    "pular-lado": { be: [-140, -120], bd: [-40, -60], mov: "lado-pular" },
+    "mao-cabeca": { be: [-100, -65], bd: [55, 65] },
+    "bater-pe": { be: [130, 120], bd: [50, 60], pd: [-18, 8], mov: "bater-pe" },
+    "careta": { be: [35, 10], bd: [145, 170], boca: "lingua", olhos: "surpresa", cabeca: -8 },
+    "congelar": { be: [-150, -130], bd: [-30, -50], prop: "gelo", mov: "tremer" },
+    "congelar-batata": { be: [-150, -130], bd: [-30, -50], prop: "batata", mov: "tremer" },
+    "em-pe": { be: [125, 118], bd: [55, 62], prop: "estrela" },
+    "maos-joelhos": { cima: [0, .85, 10], be: [80, 90], bd: [100, 90] },
+    "mao-nariz": { bd: [-112, -128], be: [155, 165] },
+    "nadar": { be: [40, 10], bd: [140, 170], mov: "nadar" },
+    "balancar-ombros": { be: [95, 60], bd: [85, 120], mov: "ombros" },
+    "balancar-bracos": { be: [150, 140], bd: [30, 40], mov: "balancar-forte" },
+    "ponta-pes-andar": { be: [-140, -125], bd: [-40, -55], mov: "marchar" },
+    "sentar-levantar": { cima: [0, .85, 26], be: [110, 100], bd: [70, 80], pe: [-58, 62], pd: [58, -62], mov: "agachar" },
+    "comemorar": { be: [-125, -105], bd: [-55, -75], prop: "estrela", mov: "pular" },
+    /* --- poses de cada brincadeira (instruções e telas do jogo) --- */
+    "pensar": { bd: [150, -112], be: [95, 60], cabeca: 7, olhos: "cima", prop: "interrogacao" },
+    "ler": { be: [55, 15], bd: [125, 165], cabeca: 14, prop: "livro" },
+    "segurar-sacola": { be: [105, 95], bd: [75, 85], prop: "sacola", mov: "balancar" },
+    "apontar": { bd: [8, -2], be: [130, 120], cabeca: -4 },
+    "apontar-cores": { bd: [8, -2], be: [130, 120], cabeca: -4, prop: "bolas" },
+    "contar": { bd: [-60, -30], be: [90, 70], prop: "balao", mov: "balancar" },
+    "cantar": { bd: [-70, -115], be: [140, 120], boca: "o", prop: "notas", mov: "balancar" },
+    "rimar": { bd: [-60, -30], be: [90, 70], boca: "o", prop: "balao-notas", mov: "balancar" },
+    "mimica": { be: [-98, -72], bd: [40, 15], boca: "o", olhos: "surpresa", prop: "balao-x" },
+    "atuar": { be: [-130, -90], bd: [20, 0], boca: "o", mov: "dancar" },
+    "passar-batata": { be: [55, 25], bd: [125, 155], prop: "batata", mov: "lado" },
+    "mestre": { bd: [8, -2], be: [130, 120], cabeca: -4, prop: "coroa", semBone: true },
+    "procurar": { bd: [-95, -130], be: [120, 110], prop: "lupa", mov: "procurar" },
+    "contar-dedos": { be: [-70, -95], bd: [60, 75], prop: "numeros", mov: "balancar" },
+    "pedra": { cima: [0, .75, 24], be: [45, 70], bd: [135, 110], cabeca: 16, pe: [-30, 45], pd: [30, -45] },
+    "papel": { be: [176, 182], bd: [4, -2], pe: [-16, 6], pd: [16, -6], mov: "flutuar" },
+    "tesoura": { be: [30, -40], bd: [150, -150], pe: [18, -10], pd: [-18, 10] },
+    "ppt-preparar": { be: [95, 70], bd: [85, 110], mov: "pular" }
+  };
+  /* animação das instruções -> pose + adereço que demonstra a brincadeira */
+  var ANIM_POSE = {
+    escutar: "mao-orelha", pergunta: "pensar", livro: "ler", sacola: "segurar-sacola",
+    cores: "apontar-cores", contar: "contar", rimar: "rimar", mimica: "mimica",
+    atuar: "atuar", batata: "passar-batata", mestre: "mestre", ppt: "tesoura",
+    numero: "contar-dedos", procurar: "procurar", cantar: "cantar",
+    desafio: "mao-joelho-contrario", animal: "sapo", comemorar: "comemorar"
+  };
+  var PROP_NOTAS = '<g class="prop prop-flutua"><text x="152" y="56" font-size="36" font-weight="800" fill="#ff5d8f">♪</text>' +
+    '<text x="172" y="92" font-size="27" font-weight="800" fill="#2ec4e6">♫</text></g>';
+  function propSVG(nome) {
+    if (nome === "notas") return PROP_NOTAS;
+    if (nome === "interrogacao") return '<g class="prop prop-pulsa"><circle cx="164" cy="42" r="25" fill="#fff" stroke="#1d1850" stroke-width="5"/>' +
+      '<path d="M150 60 L142 78 L162 64z" fill="#fff" stroke="#1d1850" stroke-width="4"/>' +
+      '<text x="164" y="56" font-size="38" font-weight="800" fill="#c2185b" text-anchor="middle">?</text></g>';
+    if (nome === "balao" || nome === "balao-notas" || nome === "balao-x") {
+      var dentro = nome === "balao-notas"
+        ? '<text x="165" y="50" font-size="34" font-weight="800" fill="#ff5d8f" text-anchor="middle">♪</text>'
+        : nome === "balao-x"
+          ? '<circle cx="165" cy="38" r="15" fill="none" stroke="#e63946" stroke-width="6"/><path d="M154 27 L176 49" stroke="#e63946" stroke-width="6" stroke-linecap="round"/>'
+          : '<circle cx="150" cy="38" r="5" fill="#1d1850"/><circle cx="165" cy="38" r="5" fill="#1d1850"/><circle cx="180" cy="38" r="5" fill="#1d1850"/>';
+      return '<g class="prop prop-pulsa"><rect x="136" y="14" width="58" height="48" rx="16" fill="#fff" stroke="#1d1850" stroke-width="5"/>' +
+        '<path d="M146 60 L138 80 L160 62z" fill="#fff" stroke="#1d1850" stroke-width="4"/>' + dentro + "</g>";
+    }
+    if (nome === "livro") return '<g class="prop"><path d="M52 166 Q76 154 100 166 Q124 154 148 166 L148 204 Q124 192 100 204 Q76 192 52 204z" fill="#4361ee"/>' +
+      '<path d="M58 164 Q79 153 100 164 Q121 153 142 164 L142 198 Q121 187 100 198 Q79 187 58 198z" fill="#fffdf5" stroke="#1d1850" stroke-width="4"/>' +
+      '<path d="M100 164 L100 198" stroke="#1d1850" stroke-width="4"/>' +
+      '<path d="M121 168 L121 188 M112 175 L130 175" stroke="#ff9f1c" stroke-width="6" stroke-linecap="round"/>' +
+      '<path d="M68 172 Q82 166 92 171 M68 184 Q82 178 92 183" stroke="#9b5de5" stroke-width="4" fill="none" stroke-linecap="round"/></g>';
+    if (nome === "sacola") return '<g class="prop"><circle cx="24" cy="146" r="11" fill="#ff4d4d"/><circle cx="44" cy="142" r="10" fill="#ffb703"/>' +
+      '<path d="M8 152 L58 152 L52 208 L14 208z" fill="#2fbf71" stroke="#147a44" stroke-width="4"/>' +
+      '<path d="M20 152 a13 13 0 0 1 26 0" fill="none" stroke="#147a44" stroke-width="6"/></g>';
+    if (nome === "bolas") return '<g class="prop">' +
+      '<circle class="prop-pulsa" cx="42" cy="34" r="14" fill="#ff4d4d" stroke="#fff" stroke-width="4"/>' +
+      '<circle class="prop-pulsa" style="animation-delay:.18s" cx="80" cy="18" r="14" fill="#ffb703" stroke="#fff" stroke-width="4"/>' +
+      '<circle class="prop-pulsa" style="animation-delay:.36s" cx="118" cy="18" r="14" fill="#2fbf71" stroke="#fff" stroke-width="4"/>' +
+      '<circle class="prop-pulsa" style="animation-delay:.54s" cx="156" cy="34" r="14" fill="#4361ee" stroke="#fff" stroke-width="4"/></g>';
+    if (nome === "lupa") return '<g class="prop prop-flutua"><circle cx="160" cy="98" r="25" fill="#bde0fe" fill-opacity=".55" stroke="#1d1850" stroke-width="7"/>' +
+      '<path d="M178 118 L196 140" stroke="#ff9f1c" stroke-width="11" stroke-linecap="round"/></g>';
+    if (nome === "batata") return '<g class="prop"><path d="M84 118 q4-10 0-18 M104 116 q4-10 0-18" stroke="#9b5de5" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="100" cy="152" rx="32" ry="24" fill="#b07a45" stroke="#7a4a21" stroke-width="5"/>' +
+      '<circle cx="86" cy="146" r="4" fill="#7a4a21"/><circle cx="112" cy="158" r="4" fill="#7a4a21"/><circle cx="104" cy="140" r="3" fill="#7a4a21"/></g>';
+    if (nome === "coroa") return '<g class="prop"><path d="M68 26 L76 4 L92 20 L100 0 L108 20 L124 4 L132 26 L128 38 L72 38z" fill="#ffd60a" stroke="#ff9f1c" stroke-width="4"/>' +
+      '<circle cx="86" cy="29" r="4" fill="#ff5d8f"/><circle cx="100" cy="27" r="4" fill="#2ec4e6"/><circle cx="114" cy="29" r="4" fill="#ff5d8f"/></g>';
+    if (nome === "numeros") return '<g class="prop prop-flutua" font-weight="800">' +
+      '<text x="148" y="44" font-size="36" fill="#ff5d8f">1</text>' +
+      '<text x="170" y="80" font-size="36" fill="#2ec4e6">2</text>' +
+      '<text x="146" y="114" font-size="36" fill="#2fbf71">3</text></g>';
+    if (nome === "coracao") return '<path class="prop prop-pulsa" d="M98 140 c-14-12-20-20-20-28 a10 10 0 0 1 20-4 a10 10 0 0 1 20 4 c0 8-6 16-20 28z" fill="#ff4d6d" stroke="#c2185b" stroke-width="3"/>';
+    if (nome === "estrela") return '<g class="prop" fill="#ffd60a" stroke="#ff9f1c" stroke-width="3">' +
+      '<path class="prop-pulsa" d="M34 22 l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z"/>' +
+      '<path class="prop-pulsa" style="animation-delay:.3s" d="M166 14 l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z"/></g>';
+    if (nome === "bolhas") return '<g class="prop prop-flutua" fill="#bde0fe" fill-opacity=".7" stroke="#2ec4e6" stroke-width="3">' +
+      '<circle cx="160" cy="72" r="8"/><circle cx="176" cy="48" r="6"/><circle cx="150" cy="36" r="5"/></g>';
+    if (nome === "asas") return '<g class="prop" fill="#bde0fe" fill-opacity=".92">' +
+      '<ellipse cx="36" cy="104" rx="36" ry="16" transform="rotate(-32 36 104)"/>' +
+      '<ellipse cx="164" cy="104" rx="36" ry="16" transform="rotate(32 164 104)"/>' +
+      '<ellipse cx="44" cy="132" rx="27" ry="12" transform="rotate(24 44 132)"/>' +
+      '<ellipse cx="156" cy="132" rx="27" ry="12" transform="rotate(-24 156 132)"/></g>';
+    if (nome === "flor") return '<g class="prop prop-pulsa" fill="#ff8fab">' +
+      '<circle cx="100" cy="4" r="9"/><circle cx="84" cy="12" r="9"/><circle cx="116" cy="12" r="9"/>' +
+      '<circle cx="88" cy="26" r="9"/><circle cx="112" cy="26" r="9"/><circle cx="100" cy="16" r="8" fill="#ffd60a"/></g>';
+    if (nome === "gelo") return '<g class="prop prop-pulsa" stroke="#2ec4e6" stroke-width="5" stroke-linecap="round">' +
+      '<path d="M166 18 L166 58 M148 28 L184 48 M184 28 L148 48"/></g>';
+    return "";
+  }
+  function amigoSVG() {
+    /* amiguinho ao lado, para poses em dupla (abraço, costas, ombro) */
+    return '<g class="amigo" transform="translate(56 12) scale(.93)">' +
+      '<rect x="76" y="150" width="18" height="58" rx="9" fill="#3a2bb0"/><rect x="106" y="150" width="18" height="58" rx="9" fill="#3a2bb0"/>' +
+      '<ellipse cx="82" cy="214" rx="17" ry="9" fill="#2ec4e6"/><ellipse cx="118" cy="214" rx="17" ry="9" fill="#2ec4e6"/>' +
+      '<rect x="60" y="96" width="80" height="70" rx="26" fill="#9b5de5"/>' +
+      '<path d="M66 110 L38 146 M134 110 L162 146" stroke="#c68b59" stroke-width="17" stroke-linecap="round" fill="none"/>' +
+      '<circle cx="100" cy="60" r="43" fill="#c68b59"/>' +
+      '<path d="M57 58a43 43 0 0 1 86 0l0-8a43 34 0 0 0-86 0z" fill="#26204d"/>' +
+      '<circle cx="84" cy="66" r="5" fill="#26204d"/><circle cx="116" cy="66" r="5" fill="#26204d"/>' +
+      '<circle cx="72" cy="80" r="7" fill="#ff8fab" opacity=".85"/><circle cx="128" cy="80" r="7" fill="#ff8fab" opacity=".85"/>' +
+      '<path d="M86 82q14 13 28 0" stroke="#26204d" stroke-width="5" stroke-linecap="round" fill="none"/></g>';
+  }
+  function mascote(anim, cor, pose, classe) {
+    var p = pose ? POSES[pose] : (ANIM_POSE[anim] ? POSES[ANIM_POSE[anim]] : null);
+    var classeAnim = p ? "mov-" + (p.mov || "respirar") : "anim-" + (anim || "pular");
+    p = p || {};
+    var be = p.be || [135, 125], bd = p.bd || [45, 55];
+    var pe = p.pe || [0, 0], pd = p.pd || [0, 0];
+    var cima = p.cima || [0, 1, 0];
+    function braco(lado, ang) {
+      var ombro = lado === "e" ? [66, 110, 135, 125] : [134, 110, 45, 55];
+      var cotovelo = lado === "e" ? [46, 130] : [154, 130];
+      var mao = lado === "e" ? [32, 150] : [168, 150];
+      var rotOmbro = ang[0] - ombro[2];
+      var rotCotovelo = ang[1] - ombro[3] - rotOmbro;
+      return '<g transform="rotate(' + rotOmbro + " " + ombro[0] + " " + ombro[1] + ')">' +
+        '<g class="braco braco-' + lado + '">' +
+        '<path d="M' + ombro[0] + " " + ombro[1] + " L" + cotovelo[0] + " " + cotovelo[1] +
+        '" stroke="#ffd9b3" stroke-width="17" stroke-linecap="round" fill="none"/>' +
+        '<g transform="rotate(' + rotCotovelo + " " + cotovelo[0] + " " + cotovelo[1] + ')">' +
+        '<g class="antebraco antebraco-' + lado + '">' +
+        '<path d="M' + cotovelo[0] + " " + cotovelo[1] + " L" + mao[0] + " " + mao[1] +
+        '" stroke="#ffd9b3" stroke-width="15" stroke-linecap="round" fill="none"/>' +
+        '<circle cx="' + mao[0] + '" cy="' + mao[1] + '" r="9" fill="#ffd9b3"/></g></g>' +
+        '<circle cx="' + (lado === "e" ? 64 : 136) + '" cy="108" r="15" fill="' + cor + '"/></g></g>';
+    }
+    function perna(lado, ang) {
+      var x = lado === "e" ? 76 : 106, cx = lado === "e" ? 85 : 115;
+      return '<g transform="rotate(' + ang[0] + " " + cx + ' 158)">' +
+        '<g class="perna perna-' + lado + '">' +
+        '<rect x="' + x + '" y="150" width="18" height="40" rx="9" fill="#2b3a8f"/>' +
+        '<g transform="rotate(' + ang[1] + " " + cx + ' 186)">' +
+        '<g class="canela canela-' + lado + '">' +
+        '<rect x="' + x + '" y="182" width="18" height="28" rx="9" fill="#2b3a8f"/>' +
+        '<ellipse cx="' + (lado === "e" ? 82 : 118) + '" cy="214" rx="17" ry="9" fill="#ff5d8f"/></g></g></g></g>';
+    }
+    var olhos = p.olhos === "fechados"
+      ? '<path d="M76 66 q8 7 16 0 M108 66 q8 7 16 0" stroke="#26204d" stroke-width="5" stroke-linecap="round" fill="none"/>'
+      : p.olhos === "surpresa"
+        ? '<circle cx="84" cy="66" r="8" fill="#fff"/><circle cx="116" cy="66" r="8" fill="#fff"/>' +
+          '<circle cx="84" cy="67" r="4" fill="#26204d"/><circle cx="116" cy="67" r="4" fill="#26204d"/>'
+        : '<circle cx="84" cy="' + (p.olhos === "cima" ? 61 : 66) + '" r="5" fill="#26204d"/>' +
+          '<circle cx="116" cy="' + (p.olhos === "cima" ? 61 : 66) + '" r="5" fill="#26204d"/>';
+    var boca = p.boca === "o"
+      ? '<ellipse cx="100" cy="86" rx="8" ry="10" fill="#8a3b12"/>'
+      : p.boca === "lingua"
+        ? '<path d="M86 82q14 13 28 0" stroke="#26204d" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+          '<path d="M92 90 q8 16 16 0z" fill="#ff8fab" stroke="#c2185b" stroke-width="3"/>'
+        : '<path d="M86 82q14 13 28 0" stroke="#26204d" stroke-width="5" stroke-linecap="round" fill="none"/>';
+    var cimaTransform = (cima[0] || cima[1] !== 1 || cima[2])
+      ? ' transform="translate(0 ' + cima[2] + ') translate(100 160) rotate(' + cima[0] +
+        ") scale(1 " + cima[1] + ') translate(-100 -160)"'
+      : "";
+    var propTras = p.prop === "asas" ? propSVG("asas") : "";
+    var propFrente = p.prop && p.prop !== "asas" ? propSVG(p.prop) : "";
+    return '<svg class="mascote ' + classeAnim + (classe ? " " + classe : "") +
+      '" viewBox="0 0 200 244" role="img" aria-label="Personagem demonstrando a brincadeira" style="--c:' + cor + '">' +
+      (p.amigo ? amigoSVG() : "") + propTras +
+      '<g' + (p.corpo ? ' transform="' + p.corpo + '"' : "") + '><g class="corpo-todo">' +
+      perna("e", pe) + perna("d", pd) +
+      '<g class="cima-pos"' + cimaTransform + ">" +
       '<rect x="60" y="96" width="80" height="70" rx="26" fill="' + cor + '"/>' +
       '<circle cx="100" cy="128" r="13" fill="#ffd60a"/><path d="M100 117l3.4 7 7.6 1-5.5 5.3 1.3 7.6L100 134l-6.8 3.9 1.3-7.6L89 125l7.6-1z" fill="#fff"/>' +
-      '<g class="braco braco-e"><path d="M66 110 L36 144" stroke="#ffd9b3" stroke-width="17" stroke-linecap="round" fill="none"/><circle cx="64" cy="108" r="15" fill="' + cor + '"/></g>' +
-      '<g class="braco braco-d"><path d="M134 110 L164 144" stroke="#ffd9b3" stroke-width="17" stroke-linecap="round" fill="none"/><circle cx="136" cy="108" r="15" fill="' + cor + '"/></g>' +
+      '<g class="cabeca-pos"' + (p.cabeca ? ' transform="rotate(' + p.cabeca + ' 100 100)"' : "") + '><g class="cabeca">' +
       '<circle cx="100" cy="60" r="43" fill="#ffd9b3"/>' +
       '<path d="M57 58a43 43 0 0 1 86 0l0-6a43 34 0 0 0-86 0z" fill="#5b3a1e"/>' +
-      '<path d="M55 44a45 45 0 0 1 90 0z" fill="#ff9f1c"/><rect x="48" y="40" width="104" height="11" rx="5.5" fill="#ff7b00"/>' +
-      '<circle cx="84" cy="66" r="5" fill="#26204d"/><circle cx="116" cy="66" r="5" fill="#26204d"/>' +
+      (p.semBone ? "" : '<path d="M55 44a45 45 0 0 1 90 0z" fill="#ff9f1c"/><rect x="48" y="40" width="104" height="11" rx="5.5" fill="#ff7b00"/>') +
+      olhos +
       '<circle cx="72" cy="80" r="7" fill="#ffb3c6" opacity=".85"/><circle cx="128" cy="80" r="7" fill="#ffb3c6" opacity=".85"/>' +
-      '<path d="M86 82q14 13 28 0" stroke="#26204d" stroke-width="5" stroke-linecap="round" fill="none"/>' +
-      '</g></svg>';
+      boca + "</g></g>" +
+      braco("e", be) + braco("d", bd) +
+      "</g>" + propFrente + "</g></g></svg>";
   }
 
   /* ================================================================
@@ -750,7 +995,7 @@
         var item = proximoItem();
         if (typeof item === "string") item = { t: item };
         mostrar(
-          mascote(G.anim || "pular", G.cor) +
+          mascote(G.anim || "pular", G.cor, item.pose) +
           '<p class="prompt medio">' + esc(item.t) + "</p>" +
           (item.sub ? '<p class="apoio">' + esc(item.sub) + "</p>" : ""),
           item.fala || item.t
@@ -770,6 +1015,7 @@
         limparTimers(); rodada++;
         var item = proximoItem();
         mostrar(
+          mascote(G.anim || "cantar", G.cor, null, "mascote-menor") +
           '<p class="prompt medio">' + esc(item.t) + "</p>" +
           (item.sub ? '<p class="apoio">' + esc(item.sub) + "</p>" : ""),
           item.fala || item.t
@@ -778,6 +1024,7 @@
           botao("👀 Mostrar a resposta", "primario", "Mostrar a resposta", function () {
             SFX.fanfarra(); ganharEstrela();
             mostrar(
+              mascote(null, G.cor, "comemorar", "mascote-menor") +
               '<p class="prompt pequeno">' + esc(item.t) + "</p>" +
               '<p class="resposta">' + esc(item.resposta) + "</p>",
               item.falaResposta || item.resposta
@@ -798,19 +1045,22 @@
       function rodadaM() {
         limparTimers(); rodada++;
         var comando = proximoItem();
+        if (typeof comando === "string") comando = { t: comando };
         var vale = Math.random() < 0.68;
-        var texto = vale ? "O mestre mandou " + comando : comando.charAt(0).toUpperCase() + comando.slice(1) + "!";
-        mostrar('<p class="prompt">' + esc(texto) + "</p>" +
+        var texto = vale ? "O mestre mandou " + comando.t
+                         : comando.t.charAt(0).toUpperCase() + comando.t.slice(1) + "!";
+        mostrar(mascote(null, G.cor, comando.pose, "mascote-menor") +
+                '<p class="prompt medio">' + esc(texto) + "</p>" +
                 '<p class="apoio">Só pode fazer se o mestre mandou!</p>', texto);
         porControles([
           botao("🤔 Valia ou era pegadinha?", "primario", "Valia ou era pegadinha", function () {
             if (vale) {
               SFX.fanfarra(); ganharEstrela();
-              mostrar('<p class="resposta">Valia! ✅</p><p class="apoio">O mestre mandou mesmo. Quem fez, acertou!</p>',
+              mostrar(mascote(null, G.cor, "comemorar", "mascote-menor") + '<p class="resposta">Valia! ✅</p><p class="apoio">O mestre mandou mesmo. Quem fez, acertou!</p>',
                       "Valia! O mestre mandou mesmo. Quem fez, acertou!");
             } else {
               SFX.errou();
-              mostrar('<p class="resposta errada">Era pegadinha! 🙈</p><p class="apoio">O mestre NÃO mandou. Quem fez paga uma prenda: uma careta bem engraçada!</p>',
+              mostrar(mascote(null, G.cor, "careta", "mascote-menor") + '<p class="resposta errada">Era pegadinha! 🙈</p><p class="apoio">O mestre NÃO mandou. Quem fez paga uma prenda: uma careta bem engraçada!</p>',
                       "Era pegadinha! O mestre não mandou. Quem fez paga uma prenda: uma careta bem engraçada!");
             }
             porControles([
@@ -834,7 +1084,8 @@
           return '<button type="button" class="opcao ' + "abc"[i] + '" data-i="' + i +
                  '" data-fala="' + esc(letras[i] + ": " + op) + '">' + letras[i] + ") " + esc(op) + "</button>";
         }).join("");
-        mostrar('<p class="prompt medio">' + esc(q.q) + '</p><div class="opcoes">' + opcoes + "</div>",
+        mostrar(mascote(G.anim || "pergunta", G.cor, null, "mascote-menor") +
+                '<p class="prompt medio">' + esc(q.q) + '</p><div class="opcoes">' + opcoes + "</div>",
                 q.q + " " + q.opcoes.map(function (op, i) { return letras[i] + ": " + op; }).join(". "));
         porControles([btnOuvir()], 0);
         var botoes = $$(".opcao", palco);
@@ -873,7 +1124,8 @@
       function rodadaVF() {
         limparTimers(); rodada++;
         var item = proxima();
-        mostrar('<p class="prompt medio">' + esc(item.t) + "</p>" +
+        mostrar(mascote("vf", G.cor, null, "mascote-menor") +
+          '<p class="prompt medio">' + esc(item.t) + "</p>" +
           '<p class="apoio">Verdadeiro? Pulem! Falso? Agachem!</p>' +
           '<div class="opcoes">' +
           '<button type="button" class="opcao a" data-v="1" data-fala="Verdadeiro, pular">✅ VERDADEIRO<small>pulem!</small></button>' +
@@ -887,6 +1139,7 @@
             var acertou = escolha === item.v;
             if (acertou) { SFX.fanfarra(); ganharEstrela(); } else SFX.errou();
             mostrar(
+              mascote(null, G.cor, acertou ? "comemorar" : "careta", "mascote-menor") +
               '<p class="resposta' + (acertou ? "" : " errada") + '">' +
               (item.v ? "É VERDADEIRO! ✅" : "É FALSO! ❌") + "</p>" +
               '<p class="apoio">' + esc(item.explica || "") + "</p>",
@@ -999,7 +1252,7 @@
       var proximaPrenda = baralho(prendas);
       function dancar() {
         limparTimers(); rodada++;
-        mostrar(mascote("dancar", G.cor) +
+        mostrar(mascote(G.modo === "batata" ? "batata" : "dancar", G.cor) +
           '<p class="prompt">' + esc(G.textoDanca) + "</p>" +
           '<p class="apoio">' + esc(G.apoioDanca) + "</p>",
           G.textoDanca + " " + G.apoioDanca);
@@ -1015,12 +1268,12 @@
         limparTimers(); pararMusica(); SFX.bipFinal();
         if (G.modo === "batata") {
           var prenda = proximaPrenda();
-          mostrar(mascote("congelar", G.cor) +
+          mostrar(mascote(null, G.cor, "congelar-batata") +
             '<p class="prompt">PAROU! 🥔</p>' +
             '<p class="apoio">Quem está com a almofada ' + esc(prenda) + "</p>",
             "Parou! Quem está com a almofada " + prenda);
         } else {
-          mostrar(mascote("congelar", G.cor) +
+          mostrar(mascote(null, G.cor, "congelar") +
             '<p class="prompt">CONGELA! 🧊</p>' +
             '<p class="apoio">Estátua! Quem se mexer paga uma prenda: uma careta engraçada!</p>',
             "Congela! Estátua! Ninguém se mexe!");
@@ -1038,9 +1291,9 @@
     /* ----- pedra, papel e tesoura gigante ----- */
     function jogoPPT() {
       var opcoes = [
-        { nome: "PEDRA", simbolo: "✊", corpo: "Agachem abraçando os joelhos, igual a uma pedrinha!" },
-        { nome: "PAPEL", simbolo: "✋", corpo: "Em pé, braços bem abertos, igual a uma folha gigante!" },
-        { nome: "TESOURA", simbolo: "✌️", corpo: "Pernas cruzadas e braços em X, igual a uma tesoura!" }
+        { nome: "PEDRA", simbolo: "✊", pose: "pedra", corpo: "Agachem abraçando os joelhos, igual a uma pedrinha!" },
+        { nome: "PAPEL", simbolo: "✋", pose: "papel", corpo: "Em pé, braços bem abertos, igual a uma folha gigante!" },
+        { nome: "TESOURA", simbolo: "✌️", pose: "tesoura", corpo: "Pernas cruzadas e braços em X, igual a uma tesoura!" }
       ];
       var pontosCriancas = 0, pontosTV = 0;
       function placar() {
@@ -1048,7 +1301,8 @@
       }
       function preparar() {
         limparTimers(); rodada++;
-        mostrar(placar() + '<p class="prompt medio">Preparem o corpo…</p>' +
+        mostrar(placar() + mascote(null, G.cor, "ppt-preparar", "mascote-menor") +
+          '<p class="prompt medio">Preparem o corpo…</p>' +
           '<p class="apoio">Pedra: agacha. Papel: braços abertos. Tesoura: braços em X.</p>',
           "Preparem o corpo! Pedra agacha, papel braços abertos, tesoura braços em X.");
         porControles([
@@ -1065,9 +1319,8 @@
           } else {
             var escolha = opcoes[Math.floor(Math.random() * 3)];
             SFX.bipFinal();
-            mostrar(placar() +
-              '<p class="contagem" aria-hidden="true">' + escolha.simbolo + "</p>" +
-              '<p class="prompt">A TV fez ' + escolha.nome + "!</p>" +
+            mostrar(placar() + mascote(null, G.cor, escolha.pose, "mascote-menor") +
+              '<p class="prompt medio">A TV fez ' + escolha.nome + "! " + escolha.simbolo + "</p>" +
               '<p class="apoio">Pedra ganha da tesoura, tesoura corta o papel, papel embrulha a pedra. Quem ganhou?</p>',
               "Já! A TV fez " + escolha.nome.toLowerCase() + "! Quem ganhou?");
             porControles([
@@ -1110,7 +1363,7 @@
       function rodadaS() {
         limparTimers(); rodada++;
         var item = proximoItem();
-        mostrar(mascote("pensar", G.cor) +
+        mostrar(mascote("escutar", G.cor) +
           '<p class="prompt medio">Que som é esse? 👂</p>' +
           '<p class="apoio">Escutem bem e gritem o palpite!</p>',
           "Que som é esse? Escutem bem!");
@@ -1120,7 +1373,8 @@
           botao("🔊 Ouvir o som", "azul", "Ouvir o som", function () { tocarSom(item.som); }),
           botao("👀 Revelar", "primario", "Revelar", function () {
             SFX.fanfarra(); ganharEstrela();
-            mostrar('<p class="resposta">' + esc(item.nome) + "</p>" +
+            mostrar(mascote(null, G.cor, "comemorar", "mascote-menor") +
+              '<p class="resposta">' + esc(item.nome) + "</p>" +
               '<p class="apoio">' + esc(item.dica || "") + "</p>",
               "Era " + item.nome.toLowerCase() + "! " + (item.dica || ""));
             tocarSom(item.som);
@@ -1143,7 +1397,8 @@
           var pontos = item.beats.map(function (b, i) {
             return '<i data-i="' + i + '">' + (b ? "👏" : "·") + "</i>";
           }).join("");
-          mostrar('<p class="prompt pequeno">' + esc(item.t) + '</p><div class="pontos-ritmo">' + pontos + "</div>" +
+          mostrar(mascote("palmas", G.cor, null, "mascote-menor") +
+            '<p class="prompt pequeno">' + esc(item.t) + '</p><div class="pontos-ritmo">' + pontos + "</div>" +
             '<p class="apoio">Escutem… depois repitam igualzinho!</p>',
             item.t + " Escutem, depois repitam igualzinho!");
           tocarRitmo(item);
@@ -1152,7 +1407,7 @@
             botao("Próximo ritmo ➜", "primario", "Próximo ritmo", function () { SFX.pop(); rodadaR(); })
           ], 1);
         } else {
-          mostrar(mascote("palmas", G.cor) + '<p class="prompt medio">' + esc(item.t) + "</p>",
+          mostrar(mascote("palmas", G.cor, item.pose) + '<p class="prompt medio">' + esc(item.t) + "</p>",
             item.fala || item.t);
           var m = $(".mascote", palco); if (m) m.style.width = "clamp(90px,20vmin,200px)";
           porControles([
@@ -1183,7 +1438,8 @@
         limparTimers(); rodada++;
         var missao = proxima();
         var total = 45, resta = total, acabou = false;
-        mostrar('<p class="prompt medio">' + esc(missao) + '</p><div class="tempo"><i id="barra"></i></div>' +
+        mostrar(mascote("procurar", G.cor, null, "mascote-menor") +
+          '<p class="prompt medio">' + esc(missao) + '</p><div class="tempo"><i id="barra"></i></div>' +
           '<p class="apoio" id="relogio">Valendo! Quem achar primeiro grita: achei!</p>',
           missao + " Valendo!");
         var barra = $("#barra", palco), relogio = $("#relogio", palco);
@@ -1222,7 +1478,7 @@
           mostrar('<p class="seta-grande" aria-hidden="true">' + esc(item.seta) + "</p>" +
             '<p class="prompt medio">' + esc(item.t) + "</p>", item.fala || item.t);
         } else {
-          mostrar(mascote(G.anim || "pular", G.cor) + '<p class="prompt">' + esc(item.t) + "</p>",
+          mostrar(mascote(G.anim || "pular", G.cor, item.pose) + '<p class="prompt">' + esc(item.t) + "</p>",
             item.fala || item.t);
           var m = $(".mascote", palco); if (m) m.style.width = "clamp(90px,20vmin,200px)";
         }
@@ -1256,7 +1512,8 @@
         limparTimers(); rodada = comprados.length + 1;
         if (comprados.length >= itens.length) {
           SFX.fanfarra();
-          mostrar('<p class="resposta">Vocês lembraram de tudo! 🎉</p>' +
+          mostrar(mascote(null, G.cor, "comemorar", "mascote-menor") +
+            '<p class="resposta">Vocês lembraram de tudo! 🎉</p>' +
             '<p class="lista-feira">' + comprados.map(esc).join(", ") + "</p>",
             "Vocês lembraram de tudo! Parabéns!");
           porControles([botao("🔁 Jogar de novo", "primario", "Jogar de novo", function () { jogoFeira(); })], 0);
@@ -1267,7 +1524,8 @@
         var lista = comprados.map(function (c, i) {
           return i === comprados.length - 1 ? '<span class="novo">' + esc(c) + "</span>" : esc(c);
         }).join(", ");
-        mostrar('<p class="prompt pequeno">Fui à feira e comprei…</p>' +
+        mostrar(mascote("sacola", G.cor, null, "mascote-menor") +
+          '<p class="prompt pequeno">Fui à feira e comprei…</p>' +
           '<p class="lista-feira">' + lista + "</p>" +
           '<p class="apoio">Agora repitam a lista inteirinha, sem esquecer nada!</p>',
           "Fui à feira e comprei " + comprados.join(", ") + ". Agora repitam a lista inteirinha!");
@@ -1284,9 +1542,11 @@
       function rodadaN() {
         limparTimers(); rodada++;
         var acao = acoes[Math.floor(Math.random() * acoes.length)];
+        if (typeof acao === "string") acao = { t: acao };
         var n = 2 + Math.floor(Math.random() * 9);
-        mostrar('<p class="contagem">' + n + '</p><p class="prompt medio">' + esc(acao) + " " + n + " vezes!</p>",
-          acao + " " + n + " vezes! Contem bem alto!");
+        mostrar(mascote(null, G.cor, acao.pose, "mascote-menor") +
+          '<p class="contagem">' + n + '</p><p class="prompt medio">' + esc(acao.t) + " " + n + " vezes!</p>",
+          acao.t + " " + n + " vezes! Contem bem alto!");
         porControles([
           botao("🔢 Contar junto", "azul", "Contar junto", function () {
             limparTimers();
@@ -1311,7 +1571,7 @@
       function rodadaMim() {
         limparTimers(); rodada++;
         var palavra = proxima();
-        mostrar(mascote("pensar", G.cor) +
+        mostrar(mascote("mimica", G.cor) +
           '<p class="prompt medio">Quem vai imitar, olhe para a TV!</p>' +
           '<p class="apoio">Os outros: fechem os olhos, sem espiar! 🙈</p>',
           "Quem vai imitar, olhe para a TV. Os outros fechem os olhos, sem espiar!");
@@ -1333,7 +1593,7 @@
           btnOuvir()
         ], 0);
         function imitar() {
-          mostrar(mascote("dancar", G.cor) +
+          mostrar(mascote("atuar", G.cor) +
             '<p class="prompt medio">Agora imite, sem falar! 🤫</p>' +
             '<p class="apoio">Quem adivinhar grita a resposta!</p>',
             "Agora imite, sem falar! Quem adivinhar grita a resposta!");
