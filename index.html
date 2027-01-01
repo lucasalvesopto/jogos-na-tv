@@ -25,6 +25,19 @@
       }
     })();
   </script>
+<script>
+/* sempre a versao mais nova: se a pagina veio sem o numero da versao
+   no endereco, recarrega uma vez com o numero (fura o cache da TV) */
+(function () {
+  try {
+    if (location.search.indexOf("v=") === -1 &&
+        !sessionStorage.getItem("jogosnatv-recarregou")) {
+      sessionStorage.setItem("jogosnatv-recarregou", "1");
+      location.replace(location.pathname + "?v=" + Date.now() + location.hash);
+    }
+  } catch (e) {}
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
@@ -49,7 +62,7 @@
   <button type="button" class="btn fantasma" id="btn-anterior" data-fala="Jogos anteriores">◀ Anteriores</button>
   <div class="pontos" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
   <span class="dica" id="rotulo-pagina">Página 1 de 4</span>
-  <span class="dica" style="opacity:.65">v1.4</span>
+  <span class="dica" style="opacity:.65">v1.5</span>
   <span class="dica">Setas <b>◀ ▶ ▲ ▼</b> + <b>OK</b></span>
   <button type="button" class="btn fantasma" id="btn-proxima" data-fala="Mais jogos">Mais jogos ▶</button>
 </footer>
