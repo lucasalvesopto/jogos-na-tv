@@ -139,6 +139,66 @@
   function vibrar(ms) {
     try { if (navigator.vibrate) navigator.vibrate(ms || 15); } catch (e) {}
   }
+
+  /* ---- voz do jogo pelo celular ----
+     A TV LG do usuário não tem voz em português, então, quando ela
+     não tem voz pt, manda as falas do jogo para cá ({tipo:"fala"})
+     e quem fala é o celular. Se a TV tem voz, nada chega aqui.
+     O navegador só libera a voz depois de um toque do usuário:
+     desbloqueia na primeira interação e guarda a última fala
+     recebida antes disso para falar logo em seguida. */
+  var vozCelular = null, vozDesbloqueada = false, falaEsperando = null;
+  function escolherVozCelular() {
+    try {
+      var vs = window.speechSynthesis.getVoices() || [];
+      vozCelular = vs.filter(function (v) { return /^pt[-_]BR/i.test(v.lang); })[0] ||
+                   vs.filter(function (v) { return /^pt/i.test(v.lang); })[0] || null;
+    } catch (e) { vozCelular = null; }
+  }
+  if ("speechSynthesis" in window) {
+    escolherVozCelular();
+    if (window.speechSynthesis.onvoiceschanged !== undefined)
+      window.speechSynthesis.onvoiceschanged = escolherVozCelular;
+  }
+  function falarNoCelular(texto) {
+    if (!texto || !("speechSynthesis" in window)) return;
+    if (!vozDesbloqueada) {
+      falaEsperando = { texto: String(texto), quando: Date.now() };
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel(); /* fala nova corta a anterior, igual na TV */
+      var u = new SpeechSynthesisUtterance(String(texto));
+      u.lang = "pt-BR"; u.rate = 0.96; u.pitch = 1.12;
+      if (vozCelular) u.voice = vozCelular;
+      if (window.speechSynthesis.resume) window.speechSynthesis.resume();
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* sem voz, sem travar o controle */ }
+  }
+  function pararFalaCelular() {
+    falaEsperando = null;
+    try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function desbloquearVoz() {
+    if (vozDesbloqueada) return;
+    vozDesbloqueada = true;
+    try {
+      if ("speechSynthesis" in window) {
+        var u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0; u.lang = "pt-BR";
+        window.speechSynthesis.speak(u); /* destrava a voz no primeiro toque */
+      }
+    } catch (e) {}
+    if (falaEsperando && Date.now() - falaEsperando.quando < 15000) {
+      var texto = falaEsperando.texto;
+      falaEsperando = null;
+      falarNoCelular(texto);
+    } else {
+      falaEsperando = null;
+    }
+  }
+  document.addEventListener("pointerdown", desbloquearVoz, true);
+  document.addEventListener("keydown", desbloquearVoz, true);
   function enviar(msg) {
     if (conn && conn.open) {
       try { conn.send(msg); return true; } catch (e) {}
@@ -208,6 +268,11 @@
       vibrar(40);
       enviar({ tipo: "ping" });
     });
+    conn.on("data", function (msg) {
+      if (!msg || typeof msg !== "object") return;
+      if (msg.tipo === "fala") falarNoCelular(msg.texto);
+      else if (msg.tipo === "parar-fala") pararFalaCelular();
+    });
     conn.on("close", function () {
       conectado = false;
       porStatus("Reconectando…");
@@ -231,6 +296,7 @@
   document.getElementById("btn-trocar").addEventListener("click", function () {
     codigo = null;
     conectado = false;
+    pararFalaCelular();
     if (timerRetry) { clearTimeout(timerRetry); timerRetry = null; }
     if (conn) { try { conn.close(); } catch (e) {} conn = null; }
     telaControle.classList.remove("on");
@@ -266,6 +332,8 @@
       e.preventDefault();
       botao.classList.add("pressionada");
       vibrar(15);
+      /* apertou Voz: cala a fala atual na hora (a TV confirma o liga/desliga) */
+      if (botao.getAttribute("data-acao") === "voz") pararFalaCelular();
       var msg = acaoDoBotao(botao);
       if (msg) enviar(msg);
       if (msg && msg.tipo === "tecla" && msg.tecla.indexOf("Arrow") === 0) {

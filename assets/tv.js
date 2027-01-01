@@ -28,8 +28,17 @@
     });
   }
 
-  /* ---------------- voz (speechSynthesis pt-BR) ---------------- */
+  /* ---------------- voz (speechSynthesis pt-BR) ----------------
+     Nem toda TV tem voz em português: na LG testada, os sons tocam,
+     mas o speechSynthesis não fala nada. Por isso, quando há um
+     celular conectado como controle e a TV NÃO tem voz pt
+     (getVoices() sem nenhuma voz pt), a fala vai para o celular,
+     que fala com a voz dele (mensagem {tipo:"fala"} no PeerJS).
+     Se a TV tem voz pt, ela fala sozinha e nada vai para o celular,
+     para não duplicar. Sem celular e sem voz pt, a TV tenta falar
+     com a voz padrão mesmo, como antes. */
   var vozPt = null;
+  var timerMusicaFalaCelular = null;
   function escolherVoz() {
     try {
       var vs = window.speechSynthesis.getVoices() || [];
@@ -42,10 +51,25 @@
     if (window.speechSynthesis.onvoiceschanged !== undefined)
       window.speechSynthesis.onvoiceschanged = escolherVoz;
   }
+  function tvTemVozPt() {
+    if (!vozPt) escolherVoz(); /* as vozes podem carregar depois da página */
+    return !!vozPt;
+  }
   function falar(texto) {
-    if (!vozLigada || !texto) return;
-    if (!("speechSynthesis" in window)) return; /* TV sem voz: segue só com texto */
+    if (!vozLigada || !texto) return; /* voz desligada: nem na TV, nem no celular */
     if (!interagiu) { falaPendente = texto; return; }
+    if (!tvTemVozPt() && enviarFalaParaCelular(texto)) {
+      /* o celular virou a voz do jogo: abaixa a musiquinha da TV
+         por um tempo estimado da fala, para dar para ouvir */
+      abaixarMusica(true);
+      if (timerMusicaFalaCelular) clearTimeout(timerMusicaFalaCelular);
+      timerMusicaFalaCelular = setTimeout(function () {
+        timerMusicaFalaCelular = null;
+        abaixarMusica(false);
+      }, Math.min(9000, 900 + String(texto).length * 75));
+      return;
+    }
+    if (!("speechSynthesis" in window)) return; /* TV sem voz: segue só com texto */
     try {
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(String(texto));
@@ -58,6 +82,12 @@
   }
   function pararFala() {
     falaPendente = null;
+    if (timerMusicaFalaCelular) {
+      clearTimeout(timerMusicaFalaCelular);
+      timerMusicaFalaCelular = null;
+      abaixarMusica(false);
+    }
+    enviarPararFalaParaCelular();
     try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
   }
 
@@ -258,7 +288,9 @@
      CONTROLE PELO CELULAR (PeerJS, sem servidor próprio)
      A TV vira uma "sala" com código de 4 caracteres; o celular abre
      controle.html, conecta nesse código e manda setas/OK/Voltar e
-     movimentos de mouse. O código fica no sessionStorage, então a
+     movimentos de mouse. No caminho de volta, se a TV não tiver voz
+     em português, ela manda as falas do jogo para o celular falar.
+     O código fica no sessionStorage, então a
      conexão se refaz sozinha ao trocar de página (menu <-> jogo).
      Sem internet ou sem o PeerJS, nada trava: segue só no controle
      remoto da TV.
@@ -458,6 +490,28 @@
         bubbles: true, cancelable: true, clientX: cursorX, clientY: cursorY
       }));
     }
+  }
+  /* voz pelo celular: quando a TV não tem voz pt, falar() manda o
+     texto para cá e o controle.html fala com a voz do celular.
+     Devolve true só se algum celular conectado recebeu. */
+  function enviarFalaParaCelular(texto) {
+    if (!celularConectado || !conexoesCelular.length) return false;
+    var enviou = false;
+    conexoesCelular.forEach(function (conn) {
+      if (conn && conn.open) {
+        try { conn.send({ tipo: "fala", texto: String(texto) }); enviou = true; }
+        catch (e) {}
+      }
+    });
+    return enviou;
+  }
+  function enviarPararFalaParaCelular() {
+    if (!conexoesCelular.length) return;
+    conexoesCelular.forEach(function (conn) {
+      if (conn && conn.open) {
+        try { conn.send({ tipo: "parar-fala" }); } catch (e) {}
+      }
+    });
   }
   function tratarMensagemCelular(msg, conn) {
     if (!msg || typeof msg !== "object") return;
