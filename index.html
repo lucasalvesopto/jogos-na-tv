@@ -41,7 +41,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/tv.css?v=20270101144656">
+<link rel="stylesheet" href="assets/tv.css?v=20270101150337">
 </head>
 
 <body data-pagina="menu">
@@ -52,8 +52,8 @@
     <p class="sub">Controle da TV ou celular: setas e OK.</p>
   </div>
   <div class="espaco"></div>
-  <button type="button" class="btn fantasma" id="btn-celular" data-fala="Controlar pelo celular">📱 Celular</button>
-  <button type="button" class="btn fantasma" data-toggle="voz" aria-pressed="true">🗣️ Voz: ligada</button>
+  <button type="button" class="btn fantasma" id="btn-celular" data-fala="Controlar pelo celular">Celular</button>
+  <button type="button" class="btn fantasma" data-toggle="voz" aria-pressed="true">Voz: ligada</button>
   <button type="button" class="btn fantasma" data-toggle="som" aria-pressed="true">🎵 Som: ligado</button>
 </header>
 <div class="bandeiras" aria-hidden="true"></div>
@@ -62,7 +62,7 @@
   <button type="button" class="btn fantasma" id="btn-anterior" data-fala="Jogos anteriores">◀ Anteriores</button>
   <div class="pontos" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
   <span class="dica" id="rotulo-pagina">Página 1 de 4</span>
-  <span class="dica" style="opacity:.65">v1.6</span>
+  <span class="dica" style="opacity:.65">v1.7</span>
   <span class="dica">Setas <b>◀ ▶ ▲ ▼</b> + <b>OK</b></span>
   <button type="button" class="btn fantasma" id="btn-proxima" data-fala="Mais jogos">Mais jogos ▶</button>
 </footer>
@@ -75,7 +75,7 @@
 </div>
 <div class="pareamento" id="pareamento" role="dialog" aria-modal="true" aria-labelledby="pareamento-titulo" hidden>
   <div class="pareamento-caixa">
-    <h2 id="pareamento-titulo">📱 Controlar pelo celular</h2>
+    <h2 id="pareamento-titulo">Controlar pelo celular</h2>
     <p>Aponte a câmera do celular para o QR code<br>
     ou abra <b id="pareamento-endereco"></b> e digite o código:</p>
     <div class="pareamento-linha">
@@ -89,7 +89,7 @@
   </div>
 </div>
 <script src="assets/qr.js"></script>
-<script src="assets/tv.js?v=20270101144656"></script>
+<script src="assets/tv.js?v=20270101150337"></script>
 <script>
 (function () {
   "use strict";
@@ -112,21 +112,28 @@
     var canvas = document.getElementById("pareamento-qr");
     var desenhou = window.gerarQRCode && window.gerarQRCode(canvas, endereco);
     canvas.style.display = desenhou ? "" : "none";
-    status.textContent = window.ControleCelular.conectado()
-      ? "✅ Celular já conectado!"
-      : "Esperando o celular conectar…";
+    mostrarEstado();
+    if (window.ControleCelular.conectado() && !timerFechar)
+      timerFechar = setTimeout(fecharTela, 1600);
     tela.hidden = false;
     tela.classList.add("on");
-    fechar.focus({ preventScroll: true });
+    try { fechar.focus({ preventScroll: true }); } catch (e) { fechar.focus(); }
     window.ControleCelular.falar(
       "Controlar pelo celular! Aponte a câmera para o código da tela, " +
       "ou digite o código " + codigo.split("").join(" ") + " no celular.");
+  }
+  function mostrarEstado() {
+    var e = window.ControleCelular.estado
+      ? window.ControleCelular.estado()
+      : { fase: "aguardando", texto: "Esperando o celular conectar…" };
+    status.textContent = e.texto;
+    status.className = "pareamento-status " + e.fase;
   }
   function fecharTela() {
     if (timerFechar) { clearTimeout(timerFechar); timerFechar = null; }
     tela.classList.remove("on");
     tela.hidden = true;
-    botao.focus({ preventScroll: true });
+    try { botao.focus({ preventScroll: true }); } catch (e) { botao.focus(); }
   }
   botao.addEventListener("click", abrir);
   fechar.addEventListener("click", fecharTela);
@@ -139,18 +146,13 @@
       e.preventDefault(); e.stopPropagation();
     }
   }, true);
+  document.addEventListener("celular-status", mostrarEstado);
   document.addEventListener("celular-conectado", function () {
-    status.textContent = "✅ Celular conectado! Pode fechar e jogar.";
+    mostrarEstado();
     if (!tela.hidden && !timerFechar)
       timerFechar = setTimeout(fecharTela, 1600);
   });
-  document.addEventListener("celular-desconectado", function () {
-    status.textContent = "Esperando o celular conectar…";
-  });
-  document.addEventListener("celular-erro", function () {
-    if (!tela.hidden && !window.ControleCelular.conectado())
-      status.textContent = "Sem conexão por enquanto… confira a internet da TV. O controle da TV continua funcionando!";
-  });
+  document.addEventListener("celular-desconectado", mostrarEstado);
 })();
 </script>
 </body>

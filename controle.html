@@ -30,6 +30,12 @@
     white-space:nowrap;
   }
   #status.ok{background:#2fbf71;color:#063d1a;box-shadow:none}
+  #status.erro{background:#ff5d5d;color:#4d0a0a;box-shadow:none}
+  #aviso{
+    background:#fff3d6;color:#4a3200;border-radius:20px;padding:12px 16px;
+    font-size:16px;font-weight:700;line-height:1.35;text-align:center;
+    box-shadow:0 6px 0 rgba(0,0,0,.3);
+  }
   /* tela de digitar o código */
   #tela-codigo{
     flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -89,6 +95,7 @@
   <div class="espaco"></div>
   <div id="status" role="status">Sem conexão</div>
 </header>
+<div id="aviso" role="alert" hidden></div>
 
 <section id="tela-codigo">
   <p>Digite o código de 4 letras que aparece na TV, em <b>📱 Celular</b>:</p>
@@ -121,7 +128,6 @@
   </div>
 </section>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (function () {
   "use strict";
@@ -139,6 +145,188 @@
   function vibrar(ms) {
     try { if (navigator.vibrate) navigator.vibrate(ms || 15); } catch (e) {}
   }
+
+  /* caminho reserva (MQTT): mesma copia do assets/tv.js */
+  /* MQTT-RESERVA-INICIO */
+  var BROKERS_RESERVA = [
+    "wss://broker.emqx.io:8084/mqtt",
+    "wss://broker.hivemq.com:8884/mqtt",
+    "wss://test.mosquitto.org:8081/mqtt"
+  ];
+  function textoParaBytes(texto) {
+    var bin = unescape(encodeURIComponent(String(texto))), bytes = [];
+    for (var i = 0; i < bin.length; i++) bytes.push(bin.charCodeAt(i) & 255);
+    return bytes;
+  }
+  function bytesParaTexto(bytes) {
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    try { return decodeURIComponent(escape(bin)); } catch (e) { return bin; }
+  }
+  function pacoteMQTT(tipo, corpo) {
+    var resto = corpo.length, cabecalho = [tipo];
+    do {
+      var b = resto % 128;
+      resto = Math.floor(resto / 128);
+      if (resto > 0) b |= 128;
+      cabecalho.push(b);
+    } while (resto > 0);
+    return cabecalho.concat(corpo);
+  }
+  function campoMQTT(texto) {
+    var bytes = textoParaBytes(texto);
+    return [Math.floor(bytes.length / 256), bytes.length % 256].concat(bytes);
+  }
+  /* opcoes: {nome:"tv"|"cel", codigo, aoMensagem(msg), aoEstado(estado, motivo)} */
+  function criarCanalReserva(opcoes) {
+    var topicoRecebe = "jogosnatv/v1/" + opcoes.codigo + "/" +
+      (opcoes.nome === "tv" ? "cel" : "tv");
+    var topicoEnvia = "jogosnatv/v1/" + opcoes.codigo + "/" + opcoes.nome;
+    var ws = null, pronto = false, fechado = false, recebeu = false;
+    var indiceBroker = 0, espera = 1500, buffer = [];
+    var timerReconexao = null, timerConexao = null, timerPing = null, timerTroca = null;
+    function avisar(estado, motivo) {
+      try { opcoes.aoEstado(estado, motivo || ""); } catch (e) {}
+    }
+    function enviarBytes(bytes) {
+      if (!ws || ws.readyState !== 1) return false;
+      try { ws.send(new Uint8Array(bytes)); return true; } catch (e) { return false; }
+    }
+    function limparTimers() {
+      [timerReconexao, timerConexao, timerPing, timerTroca].forEach(function (t) {
+        if (t) clearTimeout(t);
+      });
+      timerReconexao = timerConexao = timerPing = timerTroca = null;
+    }
+    function agendarReconexao() {
+      if (fechado || timerReconexao) return;
+      timerReconexao = setTimeout(function () {
+        timerReconexao = null;
+        conectar();
+      }, espera);
+      espera = Math.min(espera * 2, 12000);
+    }
+    function cair(motivo) {
+      pronto = false;
+      limparTimers();
+      if (ws) {
+        var antigo = ws; ws = null;
+        try { antigo.onopen = antigo.onmessage = antigo.onerror = antigo.onclose = null; } catch (e) {}
+        try { antigo.close(); } catch (e) {}
+      }
+      if (!fechado) {
+        avisar("erro", motivo || "caminho reserva caiu");
+        indiceBroker = (indiceBroker + 1) % BROKERS_RESERVA.length;
+        agendarReconexao();
+      }
+    }
+    function conectar() {
+      if (fechado) return;
+      if (typeof WebSocket === "undefined") { avisar("erro", "navegador sem WebSocket"); return; }
+      avisar("conectando", "");
+      buffer = [];
+      var meuWs;
+      try { meuWs = new WebSocket(BROKERS_RESERVA[indiceBroker], "mqtt"); }
+      catch (e) { cair("não abriu o caminho reserva"); return; }
+      ws = meuWs;
+      try { meuWs.binaryType = "arraybuffer"; } catch (e) {}
+      timerConexao = setTimeout(function () {
+        if (ws === meuWs && !pronto) cair("caminho reserva não respondeu");
+      }, 7000);
+      meuWs.onopen = function () {
+        if (ws !== meuWs) return;
+        var cliente = "jogosnatv-" + opcoes.nome + "-" +
+          Math.random().toString(36).slice(2, 10);
+        var corpo = campoMQTT("MQTT").concat([4, 2, 0, 60]).concat(campoMQTT(cliente));
+        enviarBytes(pacoteMQTT(0x10, corpo));
+      };
+      meuWs.onmessage = function (ev) {
+        if (ws !== meuWs) return;
+        var dados = ev.data, i;
+        if (typeof dados === "string") {
+          for (i = 0; i < dados.length; i++) buffer.push(dados.charCodeAt(i) & 255);
+        } else {
+          var vista = new Uint8Array(dados);
+          for (i = 0; i < vista.length; i++) buffer.push(vista[i]);
+        }
+        processarBuffer();
+      };
+      meuWs.onerror = function () { if (ws === meuWs) cair("erro no caminho reserva"); };
+      meuWs.onclose = function () { if (ws === meuWs) cair("caminho reserva fechou"); };
+    }
+    function processarBuffer() {
+      while (buffer.length >= 2) {
+        var multiplicador = 1, resto = 0, pos = 1, digito;
+        do {
+          if (pos >= buffer.length) return;
+          digito = buffer[pos++];
+          resto += (digito & 127) * multiplicador;
+          multiplicador *= 128;
+        } while (digito & 128);
+        if (buffer.length < pos + resto) return;
+        var tipo = buffer[0] & 240;
+        var corpo = buffer.slice(pos, pos + resto);
+        buffer = buffer.slice(pos + resto);
+        tratarPacote(tipo, corpo);
+      }
+    }
+    function tratarPacote(tipo, corpo) {
+      if (tipo === 32) { /* CONNACK */
+        if (corpo.length >= 2 && corpo[1] !== 0) { cair("caminho reserva recusou"); return; }
+        if (timerConexao) { clearTimeout(timerConexao); timerConexao = null; }
+        pronto = true;
+        espera = 1500;
+        enviarBytes(pacoteMQTT(0x82, [0, 1].concat(campoMQTT(topicoRecebe)).concat([0])));
+        avisar("pronto", "");
+        (function ping() {
+          timerPing = setTimeout(function () {
+            if (!pronto) return;
+            if (!enviarBytes([0xc0, 0])) { cair("caminho reserva caiu"); return; }
+            ping();
+          }, 25000);
+        })();
+        /* se caiu num broker reserva (não o principal) e ninguém do
+           outro lado apareceu, volta para o principal: TV e celular
+           precisam estar no MESMO broker para se encontrarem */
+        if (indiceBroker !== 0 && !recebeu) {
+          timerTroca = setTimeout(function () {
+            if (!recebeu && pronto) { indiceBroker = BROKERS_RESERVA.length - 1; cair("voltando ao caminho reserva principal"); }
+          }, 25000);
+        }
+      } else if (tipo === 48) { /* PUBLISH */
+        if (corpo.length < 2) return;
+        var tamTopico = corpo[0] * 256 + corpo[1];
+        var carga = corpo.slice(2 + tamTopico);
+        var msg = null;
+        try { msg = JSON.parse(bytesParaTexto(carga)); } catch (e) {}
+        if (msg && typeof msg === "object") {
+          recebeu = true;
+          try { opcoes.aoMensagem(msg); } catch (e) {}
+        }
+      }
+      /* SUBACK e PINGRESP não precisam de ação */
+    }
+    conectar();
+    return {
+      publicar: function (msg) {
+        if (!pronto) return false;
+        var corpo = campoMQTT(topicoEnvia).concat(textoParaBytes(JSON.stringify(msg)));
+        return enviarBytes(pacoteMQTT(0x30, corpo));
+      },
+      pronto: function () { return pronto; },
+      fechar: function () {
+        fechado = true;
+        pronto = false;
+        limparTimers();
+        if (ws) {
+          try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; } catch (e) {}
+          try { ws.close(); } catch (e) {}
+          ws = null;
+        }
+      }
+    };
+  }
+  /* MQTT-RESERVA-FIM */
 
   /* ---- voz do jogo pelo celular ----
      A TV LG do usuário não tem voz em português, então, quando ela
@@ -199,12 +387,81 @@
   }
   document.addEventListener("pointerdown", desbloquearVoz, true);
   document.addEventListener("keydown", desbloquearVoz, true);
-  function enviar(msg) {
-    if (conn && conn.open) {
-      try { conn.send(msg); return true; } catch (e) {}
+  /* ---- conexão com a TV: dois caminhos ao mesmo tempo ----
+     1. direto (PeerJS/WebRTC) e 2. reserva (MQTT público sobre
+     WebSocket), porque o navegador da TV LG testada não fecha o
+     caminho direto. Cada mensagem leva id e a TV ignora repetida.
+     "Conectado" aqui só quando a TV responde de verdade (pong,
+     tv-pronta ou fala) ou o canal direto abre — nunca só por ter
+     apertado o botão. */
+  var sessaoCel = Math.random().toString(36).slice(2, 8), seqEnvio = 0;
+  var idsRecebidos = {}, ordemIdsRecebidos = [];
+  var mqttCel = null, mqttCodigo = null, mqttEstado = "parado", mqttMotivo = "";
+  var peerEstado = "parado", peerMotivo = "", carregandoPeer = false;
+  var inicioProcura = 0, ultimoSinalTV = 0, canalConectado = "", timerVigia = null;
+  var aviso = document.getElementById("aviso");
+  var CDNS_PEER = [
+    "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+    "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"
+  ];
+
+  function atualizarStatus() {
+    if (conectado) {
+      porStatus("✅ Conectado à TV", true);
+      status.classList.remove("erro");
+      aviso.hidden = true;
+      return;
     }
-    porStatus("Reconectando…");
-    agendarRetry(600);
+    if (!codigo) { porStatus("Sem conexão"); aviso.hidden = true; return; }
+    porStatus("Procurando a TV…");
+    var demorou = inicioProcura && Date.now() - inicioProcura > 10000;
+    var doisErros = peerEstado === "erro" && mqttEstado === "erro";
+    if (demorou || doisErros) {
+      aviso.hidden = false;
+      status.classList.add("erro");
+      aviso.innerHTML =
+        "<b>Ainda não achei a TV 😕</b><br>" +
+        "Confira: o código aqui (<b>" + codigo + "</b>) é igual ao da TV? " +
+        "Na TV, a tela <b>Celular</b> está aberta? Internet nos dois aparelhos?<br>" +
+        "Se já conferiu, feche e abra a página dos jogos na TV e tente de novo.";
+    } else {
+      aviso.hidden = true;
+      status.classList.remove("erro");
+    }
+  }
+  function marcarConectado(canal) {
+    ultimoSinalTV = Date.now();
+    canalConectado = canal || canalConectado;
+    if (!conectado) { conectado = true; vibrar(40); }
+    atualizarStatus();
+  }
+  function receberMsg(msg, canal) {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.id) {
+      if (idsRecebidos[msg.id]) { ultimoSinalTV = Date.now(); return; }
+      idsRecebidos[msg.id] = 1;
+      ordemIdsRecebidos.push(msg.id);
+      if (ordemIdsRecebidos.length > 200)
+        delete idsRecebidos[ordemIdsRecebidos.shift()];
+    }
+    if (msg.tipo === "fala") { marcarConectado(canal); falarNoCelular(msg.texto); }
+    else if (msg.tipo === "parar-fala") { marcarConectado(canal); pararFalaCelular(); }
+    else if (msg.tipo === "pong" || msg.tipo === "tv-pronta") marcarConectado(canal);
+  }
+  function enviarBruto(msg) {
+    msg.id = "cel-" + sessaoCel + "-" + (++seqEnvio);
+    var enviou = false;
+    if (conn && conn.open) {
+      try { conn.send(msg); enviou = true; } catch (e) {}
+    }
+    if (mqttCel && mqttCel.publicar(msg)) enviou = true;
+    return enviou;
+  }
+  function enviar(msg) {
+    if (enviarBruto(msg)) return true;
+    atualizarStatus();
+    agendarRetry(800);
     return false;
   }
   function agendarRetry(ms) {
@@ -214,72 +471,172 @@
       abrirConexao();
     }, ms || 1800);
   }
+  /* vigia: ping a cada 4s; sem resposta da TV por 14s, volta a
+     "Procurando a TV…" em vez de fingir que está conectado */
+  function vigiar() {
+    if (timerVigia) return;
+    timerVigia = setInterval(function () {
+      if (!codigo) return;
+      enviarBruto({ tipo: "ping" });
+      if (conectado && Date.now() - ultimoSinalTV > 14000) {
+        conectado = false;
+        canalConectado = "";
+        inicioProcura = Date.now() - 10001; /* mostra a orientação já */
+      }
+      atualizarStatus();
+    }, 4000);
+  }
+  function iniciarReservaCel() {
+    if (mqttCel && mqttCodigo === codigo) return;
+    if (mqttCel) { mqttCel.fechar(); mqttCel = null; }
+    mqttCodigo = codigo;
+    mqttEstado = "conectando";
+    mqttMotivo = "";
+    mqttCel = criarCanalReserva({
+      nome: "cel",
+      codigo: codigo,
+      aoMensagem: function (msg) { receberMsg(msg, "reserva"); },
+      aoEstado: function (estado, motivo) {
+        mqttEstado = estado;
+        mqttMotivo = motivo || "";
+        if (estado === "pronto" && mqttCel) mqttCel.publicar({ tipo: "ola", id: "cel-" + sessaoCel + "-ola-" + (++seqEnvio) });
+        atualizarStatus();
+      }
+    });
+  }
+  function carregarPeerCel(pronto) {
+    if (window.Peer) { pronto(true); return; }
+    if (carregandoPeer) return;
+    carregandoPeer = true;
+    var indice = 0;
+    function tentar() {
+      if (window.Peer) { carregandoPeer = false; pronto(true); return; }
+      if (indice >= CDNS_PEER.length) { carregandoPeer = false; pronto(false); return; }
+      var script = document.createElement("script");
+      var respondeu = false;
+      var timer = setTimeout(function () {
+        if (respondeu) return;
+        respondeu = true;
+        if (script.parentNode) script.parentNode.removeChild(script);
+        indice++; tentar();
+      }, 7000);
+      script.src = CDNS_PEER[indice];
+      script.async = true;
+      script.onload = function () {
+        if (respondeu) return;
+        respondeu = true;
+        clearTimeout(timer);
+        if (window.Peer) { carregandoPeer = false; pronto(true); }
+        else { indice++; tentar(); }
+      };
+      script.onerror = function () {
+        if (respondeu) return;
+        respondeu = true;
+        clearTimeout(timer);
+        if (script.parentNode) script.parentNode.removeChild(script);
+        indice++; tentar();
+      };
+      document.head.appendChild(script);
+    }
+    tentar();
+  }
   function conectar(cod) {
-    codigo = String(cod || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
-    if (codigo.length !== 4) {
+    var novo = String(cod || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+    if (novo.length !== 4) {
       porStatus("Código de 4 letras");
       campo.focus();
       return;
     }
+    if (novo !== codigo) {
+      if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+      if (mqttCel) { mqttCel.fechar(); mqttCel = null; mqttCodigo = null; }
+      conectado = false;
+      canalConectado = "";
+    }
+    codigo = novo;
+    inicioProcura = Date.now();
+    ultimoSinalTV = 0;
     try { localStorage.setItem("jogosnatv-codigo", codigo); } catch (e) {}
     document.getElementById("codigo-atual").textContent = codigo;
     telaCodigo.style.display = "none";
     telaControle.classList.add("on");
-    if (!window.Peer) {
-      porStatus("Sem internet no celular");
-      return;
-    }
-    porStatus("Conectando…");
-    if (!peer) criarPeer();
-    else abrirConexao();
+    iniciarReservaCel();
+    vigiar();
+    atualizarStatus();
+    carregarPeerCel(function (ok) {
+      if (!ok) {
+        peerEstado = "erro";
+        peerMotivo = "não carregou o programa de conexão";
+        atualizarStatus();
+        return;
+      }
+      if (!peer) criarPeer();
+      else abrirConexao();
+    });
     /* mantém a tela do celular acesa enquanto controla */
     try {
       if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {});
     } catch (e) {}
   }
   function criarPeer() {
+    peerEstado = "registrando";
     try { peer = new window.Peer({ debug: 0 }); }
-    catch (e) { porStatus("Não deu para conectar"); return; }
-    peer.on("open", abrirConexao);
+    catch (e) {
+      peer = null;
+      peerEstado = "erro";
+      peerMotivo = "navegador sem conexão direta";
+      atualizarStatus();
+      return;
+    }
+    peer.on("open", function () {
+      peerEstado = "pronto";
+      peerMotivo = "";
+      abrirConexao();
+    });
     peer.on("disconnected", function () {
-      conectado = false;
-      porStatus("Reconectando…");
+      peerMotivo = "conexão com o servidor caiu";
+      atualizarStatus();
       try { peer.reconnect(); } catch (e) { agendarRetry(2000); }
     });
     peer.on("error", function (err) {
-      conectado = false;
-      if (err && err.type === "peer-unavailable") {
-        porStatus("Esperando a TV…");
+      var tipo = err && err.type;
+      if (tipo === "peer-unavailable") {
+        peerMotivo = "a TV ainda não apareceu no caminho direto";
+      } else if (tipo === "browser-incompatible") {
+        peerEstado = "erro";
+        peerMotivo = "navegador sem conexão direta";
       } else {
-        porStatus("Reconectando…");
+        peerMotivo = "erro no caminho direto";
       }
-      agendarRetry(2000);
+      atualizarStatus();
+      agendarRetry(2500);
     });
   }
   function abrirConexao() {
     if (!peer || peer.destroyed || !codigo) return;
-    if (conn && conn.open) return;
+    if (conn && (conn.open || conn._tentando)) return;
     if (!peer.open) { agendarRetry(1200); return; }
     try { conn = peer.connect("jogosnatv-" + codigo, { reliable: true }); }
     catch (e) { agendarRetry(2000); return; }
+    conn._tentando = true;
     conn.on("open", function () {
-      conectado = true;
-      porStatus("✅ Conectado à TV", true);
-      vibrar(40);
-      enviar({ tipo: "ping" });
+      conn._tentando = false;
+      marcarConectado("direto");
+      enviarBruto({ tipo: "ping" });
     });
-    conn.on("data", function (msg) {
-      if (!msg || typeof msg !== "object") return;
-      if (msg.tipo === "fala") falarNoCelular(msg.texto);
-      else if (msg.tipo === "parar-fala") pararFalaCelular();
-    });
+    conn.on("data", function (msg) { receberMsg(msg, "direto"); });
     conn.on("close", function () {
-      conectado = false;
-      porStatus("Reconectando…");
+      conn = null;
+      if (canalConectado === "direto" && mqttEstado !== "pronto") {
+        conectado = false;
+        canalConectado = "";
+      }
+      atualizarStatus();
       agendarRetry(1500); /* a TV trocou de página: conecta de novo sozinho */
     });
     conn.on("error", function () {
-      conectado = false;
+      conn = null;
+      atualizarStatus();
       agendarRetry(2000);
     });
   }
@@ -299,6 +656,10 @@
     pararFalaCelular();
     if (timerRetry) { clearTimeout(timerRetry); timerRetry = null; }
     if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+    if (mqttCel) { mqttCel.fechar(); mqttCel = null; mqttCodigo = null; }
+    canalConectado = "";
+    aviso.hidden = true;
+    status.classList.remove("erro");
     telaControle.classList.remove("on");
     telaCodigo.style.display = "";
     porStatus("Sem conexão");

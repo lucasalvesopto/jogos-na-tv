@@ -39,6 +39,77 @@
      com a voz padrão mesmo, como antes. */
   var vozPt = null;
   var timerMusicaFalaCelular = null;
+  /* Áudios de voz gerados (pasta audios/ do repositório): a TV LG
+     testada não tem voz em português, então as falas conhecidas
+     tocam de MP3 com voz feminina gerada. O mapa texto -> arquivo
+     (audios/mapa.js) carrega sozinho; fala sem MP3 cai no caminho
+     de sempre (celular conectado ou speechSynthesis). */
+  var baseAudios = (document.body &&
+    document.body.getAttribute("data-pagina") === "jogo") ? "../audios/" : "audios/";
+  var mapaAudios = null;      /* preenchido quando audios/mapa.js carrega */
+  var audiosGerados = true;   /* vira false se o mapa não carregar */
+  var audioFala = null;       /* elemento <audio> reutilizado nas falas */
+  (function carregarMapaAudios() {
+    try {
+      var sc = document.createElement("script");
+      sc.src = baseAudios + "mapa.js";
+      sc.onload = function () {
+        mapaAudios = window.MAPA_AUDIOS || {};
+        precarregarAudios();
+        /* instruções esperando: tenta tocar sozinho ao abrir o jogo */
+        if (falaPendente && !interagiu) falar(falaPendente);
+      };
+      sc.onerror = function () { audiosGerados = false; mapaAudios = {}; };
+      (document.head || document.documentElement).appendChild(sc);
+    } catch (e) { audiosGerados = false; }
+  })();
+  var audiosPrecarregados = [];
+  function precarregarAudios() {
+    try {
+      var porJogo = window.MAPA_AUDIOS_POR_JOGO || {};
+      var chave = (window.GAME && window.GAME.nome) ? window.GAME.nome : "menu";
+      var lista = porJogo[chave] || [];
+      lista.forEach(function (arquivo) {
+        var a = new Audio();
+        a.preload = "auto";
+        a.src = baseAudios + arquivo;
+        audiosPrecarregados.push(a);
+      });
+    } catch (e) { /* sem pre-carregar, toca baixando na hora */ }
+  }
+  function tocarAudioFala(texto, aoBloquear, aoTocar) {
+    if (!mapaAudios) return false;
+    var arquivo = mapaAudios[String(texto)];
+    if (!arquivo) return false;
+    try {
+      if (!audioFala) {
+        audioFala = new Audio();
+        audioFala.preload = "auto";
+        audioFala.onended = function () { abaixarMusica(false); };
+        audioFala.onerror = function () { abaixarMusica(false); };
+      }
+      audioFala.pause(); /* fala nova corta a anterior */
+      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      audioFala.src = baseAudios + arquivo;
+      abaixarMusica(true);
+      var promessa = audioFala.play();
+      if (promessa && promessa.then) {
+        promessa.then(function () { if (aoTocar) aoTocar(); },
+          function () {
+            abaixarMusica(false);
+            /* autoplay bloqueado: guarda para a primeira tecla/toque */
+            if (aoBloquear) aoBloquear(); else falarSemAudio(texto);
+          });
+      } else if (aoTocar) {
+        /* navegador antigo sem promessa: confere se realmente tocou */
+        setTimeout(function () {
+          if (audioFala && !audioFala.paused) aoTocar();
+          else if (aoBloquear) { abaixarMusica(false); aoBloquear(); }
+        }, 350);
+      }
+      return true;
+    } catch (e) { abaixarMusica(false); return false; }
+  }
   function escolherVoz() {
     try {
       var vs = window.speechSynthesis.getVoices() || [];
@@ -55,9 +126,28 @@
     if (!vozPt) escolherVoz(); /* as vozes podem carregar depois da página */
     return !!vozPt;
   }
+  /* há quem fale de verdade? voz pt na TV ou celular conectado
+     (celularConectado é declarado mais abaixo, na parte da conexão;
+     aqui só lemos o valor na hora da chamada) */
+  function temVozDisponivel() {
+    return vozLigada && (audiosGerados || tvTemVozPt() || celularConectado);
+  }
   function falar(texto) {
     if (!vozLigada || !texto) return; /* voz desligada: nem na TV, nem no celular */
-    if (!interagiu) { falaPendente = texto; return; }
+    if (!interagiu) {
+      /* tenta tocar o MP3 sozinho (instruções ao abrir o jogo);
+         se a TV bloquear autoplay, fica pendente e toca na
+         primeira tecla/toque, sem precisar de botão "Ouvir" */
+      falaPendente = texto;
+      tocarAudioFala(texto, null, function () {
+        if (falaPendente === texto) falaPendente = null;
+      });
+      return;
+    }
+    if (tocarAudioFala(texto)) return; /* MP3 gerado tem prioridade */
+    falarSemAudio(texto);
+  }
+  function falarSemAudio(texto) {
     if (!tvTemVozPt() && enviarFalaParaCelular(texto)) {
       /* o celular virou a voz do jogo: abaixa a musiquinha da TV
          por um tempo estimado da fala, para dar para ouvir */
@@ -82,6 +172,10 @@
   }
   function pararFala() {
     falaPendente = null;
+    if (audioFala) {
+      try { audioFala.pause(); audioFala.currentTime = 0; } catch (e) {}
+      abaixarMusica(false);
+    }
     if (timerMusicaFalaCelular) {
       clearTimeout(timerMusicaFalaCelular);
       timerMusicaFalaCelular = null;
@@ -149,26 +243,102 @@
     tambor: function (atraso) { tom(150, 0.30, "sine", 0.42, atraso || 0, null, 62); ruido(0.06, 0.12, atraso || 0, 700); },
     pop: function () { tom(420, 0.13, "sine", 0.22, 0, null, 900); }
   };
-  /* musiquinha alegre original, em loop, bem baixinha */
-  var MELODIA = [523, 659, 784, 659, 880, 784, 659, 587, 523, 659, 784, 1047, 880, 784, 659, 0,
-                 587, 659, 698, 659, 587, 523, 587, 440, 523, 587, 659, 587, 523, 0, 392, 0];
-  var BAIXO = [131, 0, 196, 0, 175, 0, 196, 0, 131, 0, 196, 0, 175, 0, 196, 0,
-               147, 0, 196, 0, 131, 0, 165, 0, 175, 0, 196, 0, 131, 0, 131, 0];
+  /* musiquinhas alegres originais, em loop, bem baixinhas.
+     Cada jogo tem a sua trilha: a melodia é gerada a partir do nome
+     do jogo (semente fixa), variando escala, andamento e timbre,
+     para não enjoar a mesma música em todos os jogos. */
+  var ESCALAS_MUSICA = [
+    [0, 2, 4, 7, 9],        /* maior pentatônica */
+    [0, 2, 4, 5, 7, 9, 11], /* maior */
+    [0, 3, 5, 7, 10],       /* menor pentatônica */
+    [0, 2, 5, 7, 9],        /* suspensa */
+    [0, 2, 4, 7, 9, 11]     /* maior sem a quarta */
+  ];
+  var TIMBRES_MUSICA = ["triangle", "sine", "square"];
+  function sementeMusica(texto) {
+    var h = 2166136261;
+    for (var i = 0; i < texto.length; i++) {
+      h ^= texto.charCodeAt(i);
+      h = (h * 16777619) % 4294967296;
+    }
+    return h;
+  }
+  function gerarTrilha(semente, danca) {
+    var estado = semente % 2147483647;
+    if (estado <= 0) estado += 2147483646;
+    function sorteia() {
+      estado = (estado * 16807) % 2147483647;
+      return estado / 2147483647;
+    }
+    var escala = ESCALAS_MUSICA[Math.floor(sorteia() * ESCALAS_MUSICA.length)];
+    var timbre = TIMBRES_MUSICA[Math.floor(sorteia() * TIMBRES_MUSICA.length)];
+    var raiz = 60 + Math.floor(sorteia() * 5) - 2; /* nota MIDI central, perto do dó 5 */
+    var andamento = danca ? 185 + Math.floor(sorteia() * 45)
+                          : 240 + Math.floor(sorteia() * 70);
+    var total = 32, melodia = [], baixo = [];
+    var grau = Math.floor(sorteia() * escala.length);
+    var oitava = 0;
+    /* ritmo: quais passos têm nota (frases de 8, com respiro no fim) */
+    var padrao = [];
+    for (var p = 0; p < 8; p++) padrao.push(sorteia() < (danca ? 0.95 : 0.88) ? 1 : 0);
+    padrao[0] = 1; padrao[7] = 0;
+    /* garante pelo menos 5 notas por frase, para não ficar ralo */
+    var notasFrase = 0;
+    for (var q = 0; q < 8; q++) notasFrase += padrao[q];
+    for (var r = 1; r < 7 && notasFrase < 5; r++) {
+      if (!padrao[r]) { padrao[r] = 1; notasFrase++; }
+    }
+    for (var i = 0; i < total; i++) {
+      var frase = Math.floor(i / 8);
+      var passoFrase = i % 8;
+      if (passoFrase === 0 && frase > 0) {
+        /* nova frase começa perto da tônica ou da quinta */
+        grau = sorteia() < 0.6 ? 0 : Math.min(3, escala.length - 1);
+        oitava = 0;
+      }
+      if (padrao[passoFrase] && !(frase === 3 && passoFrase > 4)) {
+        melodia.push(raiz + escala[grau] + oitava * 12);
+      } else {
+        melodia.push(0);
+      }
+      /* anda pela escala em passos curtos, como cantiga de criança */
+      var salto = sorteia();
+      if (salto < 0.42) grau++;
+      else if (salto < 0.84) grau--;
+      else if (salto < 0.92) grau += 2;
+      else grau -= 2;
+      if (grau >= escala.length) { grau -= escala.length; oitava = Math.min(1, oitava + 1); }
+      if (grau < 0) { grau += escala.length; oitava = Math.max(0, oitava - 1); }
+      /* baixo: tônica e quinta alternando, a cada dois passos */
+      if (i % 4 === 0) baixo.push(raiz - 24);
+      else if (i % 4 === 2) baixo.push(raiz - 24 + 7);
+      else baixo.push(0);
+    }
+    return { melodia: melodia, baixo: baixo, timbre: timbre, andamento: andamento };
+  }
+  function freqNota(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
   var musica = { timer: null, passo: 0, modo: null };
   function tocarMusica(modo) {
     if (!somLigado || !interagiu) { musica.modo = modo; return; }
     if (musica.modo === modo && musica.timer) return;
     pararMusica(); musica.modo = modo;
-    var intervalo = modo === "danca" ? 205 : 265;
-    var volMel = modo === "danca" ? 0.16 : 0.075;
+    var nome = modo === "menu" ? "menu"
+      : (window.GAME && window.GAME.nome) || "jogo";
+    var trilha = gerarTrilha(sementeMusica(nome + "|" + modo), modo === "danca");
+    var volMel = modo === "danca" ? 0.15 : 0.07;
+    if (trilha.timbre === "square") volMel *= 0.45; /* quadrada soa mais alto */
     musica.timer = setInterval(function () {
       if (!somLigado) return;
-      var i = musica.passo % MELODIA.length;
-      if (MELODIA[i]) tom(MELODIA[i], 0.24, "triangle", volMel, 0, musicaGain);
-      if (BAIXO[i]) tom(BAIXO[i], 0.30, "sine", volMel * 0.9, 0, musicaGain);
+      var i = musica.passo % trilha.melodia.length;
+      if (trilha.melodia[i]) {
+        tom(freqNota(trilha.melodia[i]), 0.24, trilha.timbre, volMel, 0, musicaGain);
+      }
+      if (trilha.baixo[i]) {
+        tom(freqNota(trilha.baixo[i]), 0.30, "sine", volMel * 0.9, 0, musicaGain);
+      }
       if (modo === "danca" && i % 2 === 0) ruido(0.05, 0.05, 0, 6000);
       musica.passo++;
-    }, intervalo);
+    }, trilha.andamento);
   }
   function pararMusica() {
     if (musica.timer) clearInterval(musica.timer);
@@ -189,8 +359,8 @@
       var curto = window.innerWidth < 560;
       var estado = tipo === "voz" ? (ligado ? "ligada" : "desligada") : (ligado ? "ligado" : "desligado");
       b.innerHTML = curto
-        ? (tipo === "voz" ? "🗣️ Voz " : "🎵 Som ") + (ligado ? "✓" : "✕")
-        : (tipo === "voz" ? "🗣️ Voz: " : "🎵 Som: ") + estado;
+        ? (tipo === "voz" ? "Voz " : "🎵 Som ") + (ligado ? "✓" : "✕")
+        : (tipo === "voz" ? "Voz: " : "🎵 Som: ") + estado;
       b.setAttribute("data-fala", (tipo === "voz" ? "Voz " : "Som ") + estado);
     });
     /* leva a escolha para os outros arquivos HTML pelo endereço */
@@ -224,7 +394,7 @@
   function focar(el, silencioso) {
     if (!el) return;
     suprimirFalaFoco = !!silencioso;
-    el.focus({ preventScroll: true });
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
     suprimirFalaFoco = false;
   }
   document.addEventListener("focusin", function (e) {
@@ -268,10 +438,16 @@
     var dir = { ArrowRight: "right", ArrowLeft: "left", ArrowDown: "down", ArrowUp: "up" }[k];
     if (dir) {
       e.preventDefault();
-      falaPendente = null; /* o nome do jogo focado é falado no lugar da saudação */
+      /* na tela de instruções, a primeira seta destrava e toca as
+         instruções pendentes; no menu, o nome do jogo focado é
+         falado no lugar da saudação */
+      var pendenteJogo = (primeira && falaPendente &&
+        document.body.getAttribute("data-pagina") === "jogo") ? falaPendente : null;
+      falaPendente = null;
       if (window.__menuAresta && window.__menuAresta(dir)) return;
       var moveu = moverFoco(dir);
       if (!moveu && window.__menuPagina) window.__menuPagina(dir);
+      if (pendenteJogo) falar(pendenteJogo);
       return;
     }
     if (k === "Escape" || k === "BrowserBack" || k === "GoBack" || e.keyCode === 461 || e.keyCode === 10009) {
@@ -282,26 +458,55 @@
       var f2 = falaPendente; falaPendente = null; falar(f2);
     }
   });
-  document.addEventListener("pointerdown", function () { interagiu = true; audio(); }, true);
+  document.addEventListener("pointerdown", function (e) {
+    var primeira = !interagiu;
+    interagiu = true; audio();
+    if (primeira && falaPendente &&
+        document.body.getAttribute("data-pagina") === "jogo" &&
+        !(e.target && e.target.textContent &&
+          e.target.textContent.indexOf("Começar") !== -1)) {
+      var f = falaPendente; falaPendente = null; falar(f);
+    }
+  }, true);
 
   /* ================================================================
-     CONTROLE PELO CELULAR (PeerJS, sem servidor próprio)
+     CONTROLE PELO CELULAR (dois caminhos, sem servidor próprio)
      A TV vira uma "sala" com código de 4 caracteres; o celular abre
      controle.html, conecta nesse código e manda setas/OK/Voltar e
      movimentos de mouse. No caminho de volta, se a TV não tiver voz
      em português, ela manda as falas do jogo para o celular falar.
-     O código fica no sessionStorage, então a
-     conexão se refaz sozinha ao trocar de página (menu <-> jogo).
-     Sem internet ou sem o PeerJS, nada trava: segue só no controle
-     remoto da TV.
+     O código fica no sessionStorage, então a conexão se refaz
+     sozinha ao trocar de página (menu <-> jogo).
+
+     São DOIS caminhos ao mesmo tempo, porque na TV LG testada o
+     celular abria mas nenhum comando chegava (o navegador webOS
+     antigo não tem WebRTC utilizável e/ou não roda o PeerJS):
+       1. direto: PeerJS/WebRTC (rápido, quando o navegador aguenta);
+       2. reserva: MQTT sobre WebSocket num broker público gratuito
+          (só passa tecla/mouse/fala do jogo, num tópico com o código
+          aleatório da sala; nenhum dado pessoal).
+     Cada mensagem leva um id e a TV ignora repetida, então mandar
+     pelos dois caminhos não duplica comando. Se os dois falharem,
+     nada trava: segue só no controle remoto da TV, e a tela de
+     pareamento mostra em português onde travou.
      ================================================================ */
   var codigoSala = null;
   try { codigoSala = sessionStorage.getItem("jogosnatv-sala") || null; } catch (e) {}
-  var peerTV = null, conexoesCelular = [], celularConectado = false;
-  var carregandoPeer = false, filaPeer = [], timerRetryPeer = null;
-  var peerIncompativel = false;
+  var sessaoTV = Math.random().toString(36).slice(2, 8);
+  var peerTV = null, peerCodigo = null, peerEstado = "parado", peerMotivo = "";
+  var conexoesCelular = [], celularConectado = false, canalCelular = "";
+  var carregandoPeer = false, filaPeer = [], timerRetryPeer = null, timerPeerOpen = null;
+  var peerIncompativel = false, tentativasIdOcupado = 0;
+  var mqttTV = null, mqttCodigo = null, mqttEstado = "parado", mqttMotivo = "";
+  var ultimoSinalCelular = 0, timerVigiarCelular = null;
+  var idsComandosVistos = {}, ordemIdsComandos = [], seqParaCelular = 0;
   var cursorEl = null, indicadorEl = null, timerCursor = null;
   var cursorX = window.innerWidth / 2, cursorY = window.innerHeight / 2;
+  var CDNS_PEER = [
+    "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+    "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"
+  ];
 
   function gerarCodigoSala() {
     var letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", codigo = "";
@@ -312,121 +517,467 @@
   function avisarPagina(nome) {
     try { document.dispatchEvent(new CustomEvent(nome)); } catch (e) {}
   }
+  /* estado real da conexão, para a tela de pareamento mostrar */
+  function estadoConexaoCelular() {
+    var fase, texto;
+    if (celularConectado) {
+      fase = "conectado";
+      texto = "✓ Celular conectado! Pode fechar e jogar.";
+    } else if (peerEstado === "pronto" || mqttEstado === "pronto") {
+      fase = "aguardando";
+      texto = "Esperando o celular conectar…";
+      if (peerEstado === "erro" && peerMotivo)
+        texto += " (caminho direto falhou: " + peerMotivo + "; o reserva está pronto)";
+      else if (mqttEstado === "erro" && mqttMotivo)
+        texto += " (caminho reserva falhou: " + mqttMotivo + "; o direto está pronto)";
+    } else if (peerEstado === "erro" && mqttEstado === "erro") {
+      fase = "erro";
+      texto = "Não consegui preparar a conexão. Confira a internet da TV — " +
+        "vou continuar tentando. O controle da TV funciona normal!";
+    } else if (!codigoSala) {
+      fase = "parado";
+      texto = "Esperando o celular conectar…";
+    } else {
+      fase = "preparando";
+      texto = "Preparando a conexão…";
+      if (peerMotivo) texto += " (" + peerMotivo + ")";
+    }
+    return {
+      fase: fase, texto: texto, codigo: codigoSala, canal: canalCelular,
+      peer: peerEstado, peerMotivo: peerMotivo,
+      reserva: mqttEstado, reservaMotivo: mqttMotivo
+    };
+  }
+  function avisarStatusCelular() { avisarPagina("celular-status"); }
+
+  /* ---------- caminho 1: PeerJS direto (com CDNs reserva) ---------- */
   function carregarPeerJS(pronto) {
     if (window.Peer) { pronto(true); return; }
     filaPeer.push(pronto);
     if (carregandoPeer) return;
     carregandoPeer = true;
-    var script = document.createElement("script");
-    script.src = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
-    script.async = true;
-    script.onload = function () {
+    var indice = 0;
+    function terminar(ok) {
       carregandoPeer = false;
       var fila = filaPeer; filaPeer = [];
-      fila.forEach(function (fn) { fn(!!window.Peer); });
-    };
-    script.onerror = function () {
-      carregandoPeer = false;
-      if (script.parentNode) script.parentNode.removeChild(script);
-      var fila = filaPeer; filaPeer = [];
-      fila.forEach(function (fn) { fn(false); });
-    };
-    document.head.appendChild(script);
+      fila.forEach(function (fn) { fn(ok); });
+    }
+    function tentar() {
+      if (window.Peer) { terminar(true); return; }
+      if (indice >= CDNS_PEER.length) { terminar(false); return; }
+      var script = document.createElement("script");
+      var respondeu = false;
+      var timer = setTimeout(function () {
+        if (respondeu) return;
+        respondeu = true;
+        if (script.parentNode) script.parentNode.removeChild(script);
+        indice++; tentar();
+      }, 7000);
+      script.src = CDNS_PEER[indice];
+      script.async = true;
+      script.onload = function () {
+        if (respondeu) return;
+        respondeu = true;
+        clearTimeout(timer);
+        /* navegador antigo pode "carregar" e mesmo assim não ter Peer
+           (arquivo com sintaxe nova demais): aí tenta a próxima CDN */
+        if (window.Peer) terminar(true);
+        else { indice++; tentar(); }
+      };
+      script.onerror = function () {
+        if (respondeu) return;
+        respondeu = true;
+        clearTimeout(timer);
+        if (script.parentNode) script.parentNode.removeChild(script);
+        indice++; tentar();
+      };
+      document.head.appendChild(script);
+    }
+    tentar();
   }
   function agendarRetryPeer(ms) {
     if (timerRetryPeer || peerIncompativel) return;
     timerRetryPeer = setTimeout(function () {
       timerRetryPeer = null;
-      if (codigoSala) iniciarControleCelular(codigoSala);
+      if (codigoSala) iniciarPeerTV();
     }, ms);
   }
   function destruirPeerTV() {
+    if (timerPeerOpen) { clearTimeout(timerPeerOpen); timerPeerOpen = null; }
     if (peerTV) { try { peerTV.destroy(); } catch (e) {} }
     peerTV = null;
+    peerCodigo = null;
     conexoesCelular = [];
-    if (celularConectado) {
-      celularConectado = false;
-      mostrarIndicadorCelular(false);
-      avisarPagina("celular-desconectado");
-    }
+    if (peerEstado !== "erro") peerEstado = "parado";
+    verificarDesconexaoCelular();
   }
-  function iniciarControleCelular(codigo) {
-    if (codigo) codigoSala = String(codigo).toUpperCase();
-    if (!codigoSala) codigoSala = gerarCodigoSala();
-    try { sessionStorage.setItem("jogosnatv-sala", codigoSala); } catch (e) {}
-    if (peerTV || peerIncompativel) return codigoSala;
+  function iniciarPeerTV() {
+    if (peerTV && peerCodigo === codigoSala) return;
+    if (peerTV) destruirPeerTV();
+    if (peerIncompativel) { peerEstado = "erro"; avisarStatusCelular(); return; }
+    peerEstado = "preparando";
+    avisarStatusCelular();
     carregarPeerJS(function (ok) {
-      if (!ok) { avisarPagina("celular-erro"); agendarRetryPeer(12000); return; }
+      if (!codigoSala) return;
+      if (!ok) {
+        peerEstado = "erro";
+        peerMotivo = "não carregou o programa de conexão";
+        avisarStatusCelular();
+        agendarRetryPeer(15000);
+        return;
+      }
       criarPeerTV();
     });
-    return codigoSala;
+  }
+  function motivoErroPeer(tipo) {
+    if (tipo === "browser-incompatible") return "navegador da TV sem conexão direta";
+    if (tipo === "unavailable-id") return "código ainda ocupado, tentando de novo";
+    if (tipo === "network" || tipo === "server-error" ||
+        tipo === "socket-error" || tipo === "socket-closed")
+      return "sem contato com o servidor de conexão";
+    if (tipo === "ssl-unavailable") return "conexão segura indisponível";
+    return "erro no caminho direto";
   }
   function criarPeerTV() {
-    if (peerTV || !window.Peer) return;
+    if (peerTV || !window.Peer || !codigoSala) return;
+    peerEstado = "registrando";
+    peerCodigo = codigoSala;
+    avisarStatusCelular();
     try {
       peerTV = new window.Peer("jogosnatv-" + codigoSala, { debug: 0 });
     } catch (e) {
-      peerTV = null;
-      avisarPagina("celular-erro");
-      agendarRetryPeer(8000);
+      peerTV = null; peerCodigo = null;
+      peerIncompativel = true;
+      peerEstado = "erro";
+      peerMotivo = "navegador da TV sem conexão direta";
+      avisarStatusCelular();
       return;
     }
+    /* se o registro não confirmar, destrói e tenta de novo:
+       sem isso a TV ficava "esperando" para sempre sem estar na sala */
+    timerPeerOpen = setTimeout(function () {
+      timerPeerOpen = null;
+      if (peerEstado === "registrando") {
+        peerMotivo = "servidor de conexão não respondeu";
+        peerEstado = "erro";
+        destruirPeerTV();
+        peerEstado = "erro";
+        avisarStatusCelular();
+        agendarRetryPeer(6000);
+      }
+    }, 12000);
+    peerTV.on("open", function (id) {
+      if (timerPeerOpen) { clearTimeout(timerPeerOpen); timerPeerOpen = null; }
+      tentativasIdOcupado = 0;
+      peerEstado = "pronto";
+      peerMotivo = "";
+      avisarStatusCelular();
+    });
     peerTV.on("connection", function (conn) {
       conexoesCelular.push(conn);
-      conn.on("open", function () { aoConectarCelular(); });
-      conn.on("data", function (msg) { tratarMensagemCelular(msg, conn); });
-      conn.on("close", function () { aoDesconectarCelular(conn); });
-      conn.on("error", function () { aoDesconectarCelular(conn); });
+      conn.on("open", function () { marcarCelularConectado("direto"); });
+      conn.on("data", function (msg) { tratarMensagemCelular(msg, "direto"); });
+      conn.on("close", function () { aoFecharConexaoPeer(conn); });
+      conn.on("error", function () { aoFecharConexaoPeer(conn); });
     });
     peerTV.on("disconnected", function () {
+      if (peerEstado === "pronto") peerEstado = "registrando";
+      avisarStatusCelular();
       try { peerTV.reconnect(); }
-      catch (e) { destruirPeerTV(); agendarRetryPeer(4000); }
+      catch (e) {
+        peerMotivo = "conexão com o servidor caiu";
+        peerEstado = "erro";
+        destruirPeerTV();
+        peerEstado = "erro";
+        avisarStatusCelular();
+        agendarRetryPeer(4000);
+      }
     });
     peerTV.on("error", function (err) {
       var tipo = err && err.type;
+      peerMotivo = motivoErroPeer(tipo);
       if (tipo === "browser-incompatible") {
         peerIncompativel = true;
+        peerEstado = "erro";
         destruirPeerTV();
-        avisarPagina("celular-erro");
+        peerEstado = "erro";
       } else if (tipo === "unavailable-id") {
-        /* a página anterior ainda está soltando o código: tenta de novo já já */
+        /* a página anterior ainda está soltando o código (troca de
+           jogo): tenta de novo já já; o caminho reserva já funciona */
+        tentativasIdOcupado++;
+        peerEstado = "registrando";
         destruirPeerTV();
-        agendarRetryPeer(1500);
+        peerEstado = "registrando";
+        agendarRetryPeer(tentativasIdOcupado > 6 ? 8000 : 1500);
       } else {
+        peerEstado = "erro";
         destruirPeerTV();
-        avisarPagina("celular-erro");
-        agendarRetryPeer(6000);
+        peerEstado = "erro";
+        agendarRetryPeer(8000);
       }
+      avisarStatusCelular();
     });
   }
-  function aoConectarCelular() {
+  function aoFecharConexaoPeer(conn) {
+    conexoesCelular = conexoesCelular.filter(function (c) { return c !== conn; });
+    verificarDesconexaoCelular();
+  }
+
+  /* ---------- caminho 2: reserva via MQTT público ----------
+     Cliente MQTT mínimo (só o necessário: conectar, assinar um
+     tópico, publicar e receber), escrito à mão em JS simples para
+     rodar no navegador antigo da TV, sem biblioteca. A MESMA cópia
+     deste bloco fica no controle.html — mexer nos dois. */
+  /* MQTT-RESERVA-INICIO */
+  var BROKERS_RESERVA = [
+    "wss://broker.emqx.io:8084/mqtt",
+    "wss://broker.hivemq.com:8884/mqtt",
+    "wss://test.mosquitto.org:8081/mqtt"
+  ];
+  function textoParaBytes(texto) {
+    var bin = unescape(encodeURIComponent(String(texto))), bytes = [];
+    for (var i = 0; i < bin.length; i++) bytes.push(bin.charCodeAt(i) & 255);
+    return bytes;
+  }
+  function bytesParaTexto(bytes) {
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    try { return decodeURIComponent(escape(bin)); } catch (e) { return bin; }
+  }
+  function pacoteMQTT(tipo, corpo) {
+    var resto = corpo.length, cabecalho = [tipo];
+    do {
+      var b = resto % 128;
+      resto = Math.floor(resto / 128);
+      if (resto > 0) b |= 128;
+      cabecalho.push(b);
+    } while (resto > 0);
+    return cabecalho.concat(corpo);
+  }
+  function campoMQTT(texto) {
+    var bytes = textoParaBytes(texto);
+    return [Math.floor(bytes.length / 256), bytes.length % 256].concat(bytes);
+  }
+  /* opcoes: {nome:"tv"|"cel", codigo, aoMensagem(msg), aoEstado(estado, motivo)} */
+  function criarCanalReserva(opcoes) {
+    var topicoRecebe = "jogosnatv/v1/" + opcoes.codigo + "/" +
+      (opcoes.nome === "tv" ? "cel" : "tv");
+    var topicoEnvia = "jogosnatv/v1/" + opcoes.codigo + "/" + opcoes.nome;
+    var ws = null, pronto = false, fechado = false, recebeu = false;
+    var indiceBroker = 0, espera = 1500, buffer = [];
+    var timerReconexao = null, timerConexao = null, timerPing = null, timerTroca = null;
+    function avisar(estado, motivo) {
+      try { opcoes.aoEstado(estado, motivo || ""); } catch (e) {}
+    }
+    function enviarBytes(bytes) {
+      if (!ws || ws.readyState !== 1) return false;
+      try { ws.send(new Uint8Array(bytes)); return true; } catch (e) { return false; }
+    }
+    function limparTimers() {
+      [timerReconexao, timerConexao, timerPing, timerTroca].forEach(function (t) {
+        if (t) clearTimeout(t);
+      });
+      timerReconexao = timerConexao = timerPing = timerTroca = null;
+    }
+    function agendarReconexao() {
+      if (fechado || timerReconexao) return;
+      timerReconexao = setTimeout(function () {
+        timerReconexao = null;
+        conectar();
+      }, espera);
+      espera = Math.min(espera * 2, 12000);
+    }
+    function cair(motivo) {
+      pronto = false;
+      limparTimers();
+      if (ws) {
+        var antigo = ws; ws = null;
+        try { antigo.onopen = antigo.onmessage = antigo.onerror = antigo.onclose = null; } catch (e) {}
+        try { antigo.close(); } catch (e) {}
+      }
+      if (!fechado) {
+        avisar("erro", motivo || "caminho reserva caiu");
+        indiceBroker = (indiceBroker + 1) % BROKERS_RESERVA.length;
+        agendarReconexao();
+      }
+    }
+    function conectar() {
+      if (fechado) return;
+      if (typeof WebSocket === "undefined") { avisar("erro", "navegador sem WebSocket"); return; }
+      avisar("conectando", "");
+      buffer = [];
+      var meuWs;
+      try { meuWs = new WebSocket(BROKERS_RESERVA[indiceBroker], "mqtt"); }
+      catch (e) { cair("não abriu o caminho reserva"); return; }
+      ws = meuWs;
+      try { meuWs.binaryType = "arraybuffer"; } catch (e) {}
+      timerConexao = setTimeout(function () {
+        if (ws === meuWs && !pronto) cair("caminho reserva não respondeu");
+      }, 7000);
+      meuWs.onopen = function () {
+        if (ws !== meuWs) return;
+        var cliente = "jogosnatv-" + opcoes.nome + "-" +
+          Math.random().toString(36).slice(2, 10);
+        var corpo = campoMQTT("MQTT").concat([4, 2, 0, 60]).concat(campoMQTT(cliente));
+        enviarBytes(pacoteMQTT(0x10, corpo));
+      };
+      meuWs.onmessage = function (ev) {
+        if (ws !== meuWs) return;
+        var dados = ev.data, i;
+        if (typeof dados === "string") {
+          for (i = 0; i < dados.length; i++) buffer.push(dados.charCodeAt(i) & 255);
+        } else {
+          var vista = new Uint8Array(dados);
+          for (i = 0; i < vista.length; i++) buffer.push(vista[i]);
+        }
+        processarBuffer();
+      };
+      meuWs.onerror = function () { if (ws === meuWs) cair("erro no caminho reserva"); };
+      meuWs.onclose = function () { if (ws === meuWs) cair("caminho reserva fechou"); };
+    }
+    function processarBuffer() {
+      while (buffer.length >= 2) {
+        var multiplicador = 1, resto = 0, pos = 1, digito;
+        do {
+          if (pos >= buffer.length) return;
+          digito = buffer[pos++];
+          resto += (digito & 127) * multiplicador;
+          multiplicador *= 128;
+        } while (digito & 128);
+        if (buffer.length < pos + resto) return;
+        var tipo = buffer[0] & 240;
+        var corpo = buffer.slice(pos, pos + resto);
+        buffer = buffer.slice(pos + resto);
+        tratarPacote(tipo, corpo);
+      }
+    }
+    function tratarPacote(tipo, corpo) {
+      if (tipo === 32) { /* CONNACK */
+        if (corpo.length >= 2 && corpo[1] !== 0) { cair("caminho reserva recusou"); return; }
+        if (timerConexao) { clearTimeout(timerConexao); timerConexao = null; }
+        pronto = true;
+        espera = 1500;
+        enviarBytes(pacoteMQTT(0x82, [0, 1].concat(campoMQTT(topicoRecebe)).concat([0])));
+        avisar("pronto", "");
+        (function ping() {
+          timerPing = setTimeout(function () {
+            if (!pronto) return;
+            if (!enviarBytes([0xc0, 0])) { cair("caminho reserva caiu"); return; }
+            ping();
+          }, 25000);
+        })();
+        /* se caiu num broker reserva (não o principal) e ninguém do
+           outro lado apareceu, volta para o principal: TV e celular
+           precisam estar no MESMO broker para se encontrarem */
+        if (indiceBroker !== 0 && !recebeu) {
+          timerTroca = setTimeout(function () {
+            if (!recebeu && pronto) { indiceBroker = BROKERS_RESERVA.length - 1; cair("voltando ao caminho reserva principal"); }
+          }, 25000);
+        }
+      } else if (tipo === 48) { /* PUBLISH */
+        if (corpo.length < 2) return;
+        var tamTopico = corpo[0] * 256 + corpo[1];
+        var carga = corpo.slice(2 + tamTopico);
+        var msg = null;
+        try { msg = JSON.parse(bytesParaTexto(carga)); } catch (e) {}
+        if (msg && typeof msg === "object") {
+          recebeu = true;
+          try { opcoes.aoMensagem(msg); } catch (e) {}
+        }
+      }
+      /* SUBACK e PINGRESP não precisam de ação */
+    }
+    conectar();
+    return {
+      publicar: function (msg) {
+        if (!pronto) return false;
+        var corpo = campoMQTT(topicoEnvia).concat(textoParaBytes(JSON.stringify(msg)));
+        return enviarBytes(pacoteMQTT(0x30, corpo));
+      },
+      pronto: function () { return pronto; },
+      fechar: function () {
+        fechado = true;
+        pronto = false;
+        limparTimers();
+        if (ws) {
+          try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; } catch (e) {}
+          try { ws.close(); } catch (e) {}
+          ws = null;
+        }
+      }
+    };
+  }
+  /* MQTT-RESERVA-FIM */
+
+  function iniciarReservaTV() {
+    if (mqttTV && mqttCodigo === codigoSala) return;
+    if (mqttTV) { mqttTV.fechar(); mqttTV = null; }
+    mqttCodigo = codigoSala;
+    mqttEstado = "conectando";
+    mqttMotivo = "";
+    mqttTV = criarCanalReserva({
+      nome: "tv",
+      codigo: codigoSala,
+      aoMensagem: function (msg) { tratarMensagemCelular(msg, "reserva"); },
+      aoEstado: function (estado, motivo) {
+        mqttEstado = estado;
+        mqttMotivo = motivo || "";
+        if (estado === "pronto" && mqttTV)
+          mqttTV.publicar({ tipo: "tv-pronta", codigo: codigoSala });
+        if (estado === "erro") verificarDesconexaoCelular();
+        avisarStatusCelular();
+      }
+    });
+    avisarStatusCelular();
+  }
+
+  /* ---------- presença do celular ---------- */
+  function marcarCelularConectado(canal) {
+    ultimoSinalCelular = Date.now();
     var primeiraVez = !celularConectado;
     celularConectado = true;
+    canalCelular = canal || canalCelular;
     mostrarIndicadorCelular(true);
-    avisarPagina("celular-conectado");
-    var anunciado = false;
-    try { anunciado = sessionStorage.getItem("jogosnatv-celular-anunciado") === "1"; } catch (e) {}
-    if (primeiraVez && !anunciado) {
-      try { sessionStorage.setItem("jogosnatv-celular-anunciado", "1"); } catch (e) {}
-      interagiu = true; audio();
-      SFX.confirmar();
-      falar("Celular conectado!");
+    vigiarCelular();
+    if (primeiraVez) {
+      avisarPagina("celular-conectado");
+      var anunciado = false;
+      try { anunciado = sessionStorage.getItem("jogosnatv-celular-anunciado") === "1"; } catch (e) {}
+      if (!anunciado) {
+        try { sessionStorage.setItem("jogosnatv-celular-anunciado", "1"); } catch (e) {}
+        interagiu = true; audio();
+        SFX.confirmar();
+        falar("Celular conectado!");
+      }
     }
+    avisarStatusCelular();
   }
-  function aoDesconectarCelular(conn) {
-    conexoesCelular = conexoesCelular.filter(function (c) { return c !== conn; });
-    var algumaAberta = conexoesCelular.some(function (c) { return c.open; });
-    if (!algumaAberta && celularConectado) {
-      celularConectado = false;
-      mostrarIndicadorCelular(false);
-      avisarPagina("celular-desconectado");
-    }
+  function verificarDesconexaoCelular() {
+    if (!celularConectado) return;
+    var peerAberto = conexoesCelular.some(function (c) { return c.open; });
+    var sinalRecente = Date.now() - ultimoSinalCelular < 16000;
+    if (peerAberto || sinalRecente) return;
+    celularConectado = false;
+    canalCelular = "";
+    mostrarIndicadorCelular(false);
+    avisarPagina("celular-desconectado");
+    avisarStatusCelular();
+  }
+  function vigiarCelular() {
+    if (timerVigiarCelular) return;
+    timerVigiarCelular = setInterval(function () {
+      verificarDesconexaoCelular();
+      if (!celularConectado && !codigoSala) {
+        clearInterval(timerVigiarCelular);
+        timerVigiarCelular = null;
+      }
+    }, 4000);
   }
   function mostrarIndicadorCelular(mostrar) {
     if (!indicadorEl) {
       indicadorEl = document.createElement("div");
       indicadorEl.id = "celular-indicador";
-      indicadorEl.textContent = "📱 Celular conectado";
+      indicadorEl.textContent = "Celular conectado";
       indicadorEl.setAttribute("aria-hidden", "true");
       document.body.appendChild(indicadorEl);
     }
@@ -491,30 +1042,49 @@
       }));
     }
   }
-  /* voz pelo celular: quando a TV não tem voz pt, falar() manda o
-     texto para cá e o controle.html fala com a voz do celular.
-     Devolve true só se algum celular conectado recebeu. */
-  function enviarFalaParaCelular(texto) {
-    if (!celularConectado || !conexoesCelular.length) return false;
+  /* manda para o celular pelos dois caminhos; o id evita duplicar */
+  function enviarParaCelular(msg) {
+    msg.id = "tv-" + sessaoTV + "-" + (++seqParaCelular);
     var enviou = false;
     conexoesCelular.forEach(function (conn) {
       if (conn && conn.open) {
-        try { conn.send({ tipo: "fala", texto: String(texto) }); enviou = true; }
-        catch (e) {}
+        try { conn.send(msg); enviou = true; } catch (e) {}
       }
     });
+    if (mqttTV && mqttTV.publicar(msg)) enviou = true;
     return enviou;
   }
-  function enviarPararFalaParaCelular() {
-    if (!conexoesCelular.length) return;
-    conexoesCelular.forEach(function (conn) {
-      if (conn && conn.open) {
-        try { conn.send({ tipo: "parar-fala" }); } catch (e) {}
-      }
-    });
+  /* voz pelo celular: quando a TV não tem voz pt, falar() manda o
+     texto para cá e o controle.html fala com a voz do celular.
+     Devolve true só se algum caminho entregou. */
+  function enviarFalaParaCelular(texto) {
+    if (!celularConectado) return false;
+    return enviarParaCelular({ tipo: "fala", texto: String(texto) });
   }
-  function tratarMensagemCelular(msg, conn) {
+  function enviarPararFalaParaCelular() {
+    if (!celularConectado && !conexoesCelular.length) return;
+    enviarParaCelular({ tipo: "parar-fala" });
+  }
+  function comandoRepetido(msg) {
+    if (!msg.id) return false;
+    if (idsComandosVistos[msg.id]) return true;
+    idsComandosVistos[msg.id] = 1;
+    ordemIdsComandos.push(msg.id);
+    if (ordemIdsComandos.length > 200) {
+      var velho = ordemIdsComandos.shift();
+      delete idsComandosVistos[velho];
+    }
+    return false;
+  }
+  function tratarMensagemCelular(msg, canal) {
     if (!msg || typeof msg !== "object") return;
+    var conhecidos = ["tecla", "mouse", "clique", "menu", "toggle", "ping", "ola"];
+    if (conhecidos.indexOf(msg.tipo) === -1) return;
+    if (comandoRepetido(msg)) {
+      ultimoSinalCelular = Date.now();
+      return;
+    }
+    marcarCelularConectado(canal);
     if (msg.tipo === "tecla") {
       var permitidas = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Escape"];
       if (permitidas.indexOf(msg.tecla) !== -1) enviarTeclaCelular(msg.tecla);
@@ -528,26 +1098,54 @@
     } else if (msg.tipo === "toggle" && (msg.qual === "voz" || msg.qual === "som")) {
       var botao = $("[data-toggle='" + msg.qual + "']");
       if (botao) botao.click();
-    } else if (msg.tipo === "ping") {
-      try { conn.send({ tipo: "pong" }); } catch (e) {}
+    } else if (msg.tipo === "ping" || msg.tipo === "ola") {
+      enviarParaCelular({ tipo: "pong", codigo: codigoSala });
     }
   }
+  /* manual=true quando o usuário abre a tela de pareamento: aí o
+     receptor (re)inicia na hora e o código exibido é o código dos
+     dois caminhos — nunca um código velho de outra sala. */
+  function iniciarControleCelular(codigo, manual) {
+    var novo = codigo ? String(codigo).toUpperCase().replace(/[^A-Z0-9]/g, "") : null;
+    if (novo && novo !== codigoSala) {
+      destruirPeerTV();
+      if (mqttTV) { mqttTV.fechar(); mqttTV = null; mqttCodigo = null; }
+      celularConectado = false;
+      canalCelular = "";
+      mostrarIndicadorCelular(false);
+      codigoSala = novo;
+    }
+    if (!codigoSala) codigoSala = gerarCodigoSala();
+    try { sessionStorage.setItem("jogosnatv-sala", codigoSala); } catch (e) {}
+    if (manual && peerIncompativel && !peerTV) {
+      peerIncompativel = false; /* usuário pediu de novo: tenta o direto outra vez */
+      peerMotivo = "";
+    }
+    iniciarReservaTV();
+    iniciarPeerTV();
+    vigiarCelular();
+    avisarStatusCelular();
+    return codigoSala;
+  }
   window.ControleCelular = {
-    iniciar: iniciarControleCelular,
+    iniciar: function () { return iniciarControleCelular(null, true); },
     codigo: function () { return codigoSala; },
     conectado: function () { return celularConectado; },
+    estado: estadoConexaoCelular,
     falar: falar
   };
-  /* ao trocar de página, solta o código para a próxima página pegar de volta */
+  /* ao trocar de página, solta a sala para a próxima página pegar de volta */
   window.addEventListener("pagehide", function () {
     if (timerRetryPeer) { clearTimeout(timerRetryPeer); timerRetryPeer = null; }
     destruirPeerTV();
+    if (mqttTV) { mqttTV.fechar(); mqttTV = null; mqttCodigo = null; mqttEstado = "parado"; }
+    celularConectado = false;
   });
   window.addEventListener("pageshow", function () {
-    if (codigoSala && !peerTV) iniciarControleCelular(codigoSala);
+    if (codigoSala) iniciarControleCelular(codigoSala, false);
   });
   /* já tinha código nesta aba: reconecta sozinho, sem mostrar nada */
-  if (codigoSala) iniciarControleCelular(codigoSala);
+  if (codigoSala) iniciarControleCelular(codigoSala, false);
 
   /* ---------------- mascote animado (SVG) ----------------
      O boneco tem braços articulados (ombro + cotovelo), pernas com
@@ -594,19 +1192,19 @@
     "caranguejo": { be: [170, 120], bd: [10, 60], pe: [-25, 10], pd: [25, -10], mov: "lado" },
     "borboleta": { be: [172, 178], bd: [8, 2], prop: "asas", mov: "voar" },
     "urso": { be: [155, 140], bd: [25, 40], mov: "balancar" },
-    /* --- espelho, espelho meu --- */
-    "arvore": { be: [-118, -104], bd: [-62, -76], mov: "flutuar" },
-    "careta-peixe": { be: [35, 10], bd: [145, 170], boca: "o", olhos: "surpresa" },
-    "coruja": { be: [120, 110], bd: [60, 70], mov: "cabeca" },
-    "asas": { be: [176, 182], bd: [4, -2], mov: "voar" },
-    "sorriso-sono": { be: [100, 90], bd: [80, 90], olhos: "fechados", cabeca: 10, mov: "balancar" },
-    "palmeira": { be: [-115, -100], bd: [-65, -80], mov: "balancar-forte" },
-    "ombros-orelhas": { be: [95, 60], bd: [85, 120], mov: "ombros" },
-    "circulo-ar": { bd: [-70, -20], be: [130, 120], mov: "circulo" },
-    "ponta-pes": { be: [-140, -125], bd: [-40, -55], corpo: "translate(100 214) scale(1 1.04) translate(-100 -220)", mov: "flutuar" },
-    "surpresa-bochechas": { be: [-98, -72], bd: [-82, -108], olhos: "surpresa", boca: "o" },
-    "nadar-devagar": { be: [40, 10], bd: [140, 170], mov: "nadar" },
-    "flor": { be: [-130, -90], bd: [-50, -90], prop: "flor", mov: "flutuar" },
+    /* --- espelho, espelho meu (tudo bem devagar, para imitar) --- */
+    "arvore": { be: [125, 115], bd: [-62, -76], mov: "arvore" },
+    "careta-peixe": { be: [125, 115], bd: [55, 65], boca: "o", olhos: "surpresa", mov: "devagar" },
+    "coruja": { be: [120, 110], bd: [60, 70], olhos: "surpresa", mov: "cabeca-devagar" },
+    "asas": { be: [176, 182], bd: [4, -2], mov: "asas-devagar" },
+    "sorriso-sono": { be: [100, 90], bd: [80, 90], olhos: "fechados", cabeca: 14, prop: "sono", mov: "devagar" },
+    "palmeira": { be: [-115, -100], bd: [-65, -80], mov: "palmeira" },
+    "ombros-orelhas": { be: [110, 150], bd: [70, 30], mov: "ombros-devagar" },
+    "circulo-ar": { bd: [-70, -20], be: [130, 120], mov: "circulo-devagar" },
+    "ponta-pes": { be: [-140, -125], bd: [-40, -55], corpo: "translate(100 214) scale(1 1.04) translate(-100 -220)", mov: "crescer" },
+    "surpresa-bochechas": { be: [-150, -30], bd: [-30, -150], olhos: "surpresa", boca: "o" },
+    "nadar-devagar": { be: [40, 10], bd: [140, 170], mov: "nadar-devagar" },
+    "flor": { be: [-130, -90], bd: [-50, -90], prop: "flor", mov: "flor" },
     /* --- comandos gerais --- */
     "pular": { be: [-140, -120], bd: [-40, -60], mov: "pular" },
     "girar": { be: [175, 180], bd: [5, 0], mov: "girar" },
@@ -721,9 +1319,12 @@
       '<ellipse cx="164" cy="104" rx="36" ry="16" transform="rotate(32 164 104)"/>' +
       '<ellipse cx="44" cy="132" rx="27" ry="12" transform="rotate(24 44 132)"/>' +
       '<ellipse cx="156" cy="132" rx="27" ry="12" transform="rotate(-24 156 132)"/></g>';
-    if (nome === "flor") return '<g class="prop prop-pulsa" fill="#ff8fab">' +
+    if (nome === "flor") return '<g class="prop prop-flor" fill="#ff8fab">' +
       '<circle cx="100" cy="4" r="9"/><circle cx="84" cy="12" r="9"/><circle cx="116" cy="12" r="9"/>' +
       '<circle cx="88" cy="26" r="9"/><circle cx="112" cy="26" r="9"/><circle cx="100" cy="16" r="8" fill="#ffd60a"/></g>';
+    if (nome === "sono") return '<g class="prop prop-flutua" font-weight="800" fill="#4361ee">' +
+      '<text x="148" y="52" font-size="30">z</text>' +
+      '<text x="166" y="30" font-size="40">Z</text></g>';
     if (nome === "gelo") return '<g class="prop prop-pulsa" stroke="#2ec4e6" stroke-width="5" stroke-linecap="round">' +
       '<path d="M166 18 L166 58 M148 28 L184 48 M184 28 L148 48"/></g>';
     return "";
@@ -920,12 +1521,15 @@
       return b;
     }
     function porControles(lista, focoIdx) {
+      lista = lista.filter(function (b) { return !!b; });
       controles.innerHTML = "";
       lista.forEach(function (b) { controles.appendChild(b); });
       focar(lista[focoIdx || 0], true);
     }
     function btnOuvir() {
-      return botao("🔊 Ouvir de novo", "fantasma", "Ouvir de novo", function () { falar(ultimaFala); });
+      /* sem voz na TV e sem celular para falar, não promete ouvir */
+      if (!temVozDisponivel()) return null;
+      return botao("♪ Ouvir de novo", "fantasma", "Ouvir de novo", function () { falar(ultimaFala); });
     }
     function ganharEstrela() { estrelas++; }
 
@@ -941,19 +1545,16 @@
         '<ol class="passos">' + passos + "</ol></div>",
         "Você escolheu " + G.nome + "! " + G.passos.join(" ")
       );
-      /* se a voz ainda não pôde falar (o navegador exige uma tecla antes),
-         o primeiro OK fala as instruções e o botão vira Começar */
+      /* as instruções são lidas automaticamente ao abrir o jogo
+         (MP3 gerado; se a TV bloquear autoplay, tocam na primeira
+         tecla/toque). Sem voz nenhuma, ficam só escritas na tela.
+         O botão principal é sempre o Começar. */
+      if (!temVozDisponivel()) falaPendente = null;
       var btnComecar = botao(
-        falaPendente ? "🔊 Ouvir como funciona" : "▶ Começar!",
+        "▶ Começar!",
         "primario",
-        falaPendente ? "Ouvir como funciona" : "Começar",
+        "Começar",
         function () {
-          if (falaPendente) {
-            var f = falaPendente; falaPendente = null; falar(f);
-            btnComecar.innerHTML = "▶ Começar!";
-            btnComecar.setAttribute("data-fala", "Começar");
-            return;
-          }
           window.__naInstrucao = false; SFX.confirmar(); pararFala(); comecar();
         });
       porControles([btnComecar], 0);
@@ -998,7 +1599,7 @@
           mascote(G.anim || "pular", G.cor, item.pose) +
           '<p class="prompt medio">' + esc(item.t) + "</p>" +
           (item.sub ? '<p class="apoio">' + esc(item.sub) + "</p>" : ""),
-          item.fala || item.t
+          item.fala || (item.sub ? item.t + " " + item.sub : item.t)
         );
         /* mascote menor no palco do comando */
         var m = $(".mascote", palco); if (m) m.style.width = "clamp(90px,20vmin,200px)";
@@ -1021,7 +1622,7 @@
           item.fala || item.t
         );
         porControles([
-          botao("👀 Mostrar a resposta", "primario", "Mostrar a resposta", function () {
+          botao("Mostrar a resposta", "primario", "Mostrar a resposta", function () {
             SFX.fanfarra(); ganharEstrela();
             mostrar(
               mascote(null, G.cor, "comemorar", "mascote-menor") +
@@ -1056,7 +1657,7 @@
           botao("🤔 Valia ou era pegadinha?", "primario", "Valia ou era pegadinha", function () {
             if (vale) {
               SFX.fanfarra(); ganharEstrela();
-              mostrar(mascote(null, G.cor, "comemorar", "mascote-menor") + '<p class="resposta">Valia! ✅</p><p class="apoio">O mestre mandou mesmo. Quem fez, acertou!</p>',
+              mostrar(mascote(null, G.cor, "comemorar", "mascote-menor") + '<p class="resposta">Valia! ✓</p><p class="apoio">O mestre mandou mesmo. Quem fez, acertou!</p>',
                       "Valia! O mestre mandou mesmo. Quem fez, acertou!");
             } else {
               SFX.errou();
@@ -1141,7 +1742,7 @@
             mostrar(
               mascote(null, G.cor, acertou ? "comemorar" : "careta", "mascote-menor") +
               '<p class="resposta' + (acertou ? "" : " errada") + '">' +
-              (item.v ? "É VERDADEIRO! ✅" : "É FALSO! ❌") + "</p>" +
+              (item.v ? "É VERDADEIRO! ✓" : "É FALSO! ✕") + "</p>" +
               '<p class="apoio">' + esc(item.explica || "") + "</p>",
               (item.v ? "É verdadeiro! " : "É falso! ") + (item.explica || "")
             );
@@ -1233,12 +1834,12 @@
           falar("Agora gritem as cores na ordem certa!");
           ultimaFala = "Gritem as cores na ordem certa!";
           porControles([
-            botao("✅ Acertaram!", "verde", "Acertaram", function () {
+            botao("✓ Acertaram!", "verde", "Acertaram", function () {
               SFX.fanfarra(); ganharEstrela(); nivel = Math.min(9, nivel + 1);
               falar("Muito bem! Agora vai ficar mais difícil: " + nivel + " cores!");
               novaSeq(); depois(mostrarSeq, 1400);
             }),
-            botao("👀 Mostrar de novo", "azul", "Mostrar de novo", function () { mostrarSeq(); }),
+            botao("Mostrar de novo", "azul", "Mostrar de novo", function () { mostrarSeq(); }),
             botao("🔁 Recomeçar", "fantasma", "Recomeçar", function () { nivel = 3; novaSeq(); mostrarSeq(); })
           ], 0);
         }, 900 + seq.length * 820 + 300);
@@ -1370,8 +1971,8 @@
         var m = $(".mascote", palco); if (m) m.style.width = "clamp(90px,20vmin,200px)";
         depois(function () { tocarSom(item.som); }, 900);
         porControles([
-          botao("🔊 Ouvir o som", "azul", "Ouvir o som", function () { tocarSom(item.som); }),
-          botao("👀 Revelar", "primario", "Revelar", function () {
+          botao("♪ Ouvir o som", "azul", "Ouvir o som", function () { tocarSom(item.som); }),
+          botao("Revelar", "primario", "Revelar", function () {
             SFX.fanfarra(); ganharEstrela();
             mostrar(mascote(null, G.cor, "comemorar", "mascote-menor") +
               '<p class="resposta">' + esc(item.nome) + "</p>" +
@@ -1403,7 +2004,7 @@
             item.t + " Escutem, depois repitam igualzinho!");
           tocarRitmo(item);
           porControles([
-            botao("🔊 Ouvir o ritmo", "azul", "Ouvir o ritmo", function () { tocarRitmo(item); }),
+            botao("♪ Ouvir o ritmo", "azul", "Ouvir o ritmo", function () { tocarRitmo(item); }),
             botao("Próximo ritmo ➜", "primario", "Próximo ritmo", function () { SFX.pop(); rodadaR(); })
           ], 1);
         } else {
@@ -1577,7 +2178,7 @@
           "Quem vai imitar, olhe para a TV. Os outros fechem os olhos, sem espiar!");
         var m = $(".mascote", palco); if (m) m.style.width = "clamp(90px,20vmin,200px)";
         porControles([
-          botao("👀 Mostrar a palavra secreta", "primario", "Mostrar a palavra secreta", function () {
+          botao("Mostrar a palavra secreta", "primario", "Mostrar a palavra secreta", function () {
             mostrar('<p class="apoio">Imite isto, sem falar nada:</p><p class="prompt">' + esc(palavra) + "</p>" +
               '<div class="tempo"><i id="barra"></i></div>',
               null);
@@ -1602,7 +2203,7 @@
             botao("🎉 Acertaram! Próxima", "verde", "Acertaram, próxima", function () {
               SFX.fanfarra(); ganharEstrela(); falar("Acertaram! Era " + palavra + "!"); depois(rodadaMim, 1300);
             }),
-            botao("👀 Espiar a palavra", "azul", "Espiar a palavra", function () {
+            botao("Espiar a palavra", "azul", "Espiar a palavra", function () {
               mostrar('<p class="prompt">' + esc(palavra) + "</p>", null);
               depois(imitar, 3500);
             })
