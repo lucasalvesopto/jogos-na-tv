@@ -254,6 +254,247 @@
   });
   document.addEventListener("pointerdown", function () { interagiu = true; audio(); }, true);
 
+  /* ================================================================
+     CONTROLE PELO CELULAR (PeerJS, sem servidor próprio)
+     A TV vira uma "sala" com código de 4 caracteres; o celular abre
+     controle.html, conecta nesse código e manda setas/OK/Voltar e
+     movimentos de mouse. O código fica no sessionStorage, então a
+     conexão se refaz sozinha ao trocar de página (menu <-> jogo).
+     Sem internet ou sem o PeerJS, nada trava: segue só no controle
+     remoto da TV.
+     ================================================================ */
+  var codigoSala = null;
+  try { codigoSala = sessionStorage.getItem("jogosnatv-sala") || null; } catch (e) {}
+  var peerTV = null, conexoesCelular = [], celularConectado = false;
+  var carregandoPeer = false, filaPeer = [], timerRetryPeer = null;
+  var peerIncompativel = false;
+  var cursorEl = null, indicadorEl = null, timerCursor = null;
+  var cursorX = window.innerWidth / 2, cursorY = window.innerHeight / 2;
+
+  function gerarCodigoSala() {
+    var letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", codigo = "";
+    for (var i = 0; i < 4; i++)
+      codigo += letras.charAt(Math.floor(Math.random() * letras.length));
+    return codigo;
+  }
+  function avisarPagina(nome) {
+    try { document.dispatchEvent(new CustomEvent(nome)); } catch (e) {}
+  }
+  function carregarPeerJS(pronto) {
+    if (window.Peer) { pronto(true); return; }
+    filaPeer.push(pronto);
+    if (carregandoPeer) return;
+    carregandoPeer = true;
+    var script = document.createElement("script");
+    script.src = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
+    script.async = true;
+    script.onload = function () {
+      carregandoPeer = false;
+      var fila = filaPeer; filaPeer = [];
+      fila.forEach(function (fn) { fn(!!window.Peer); });
+    };
+    script.onerror = function () {
+      carregandoPeer = false;
+      if (script.parentNode) script.parentNode.removeChild(script);
+      var fila = filaPeer; filaPeer = [];
+      fila.forEach(function (fn) { fn(false); });
+    };
+    document.head.appendChild(script);
+  }
+  function agendarRetryPeer(ms) {
+    if (timerRetryPeer || peerIncompativel) return;
+    timerRetryPeer = setTimeout(function () {
+      timerRetryPeer = null;
+      if (codigoSala) iniciarControleCelular(codigoSala);
+    }, ms);
+  }
+  function destruirPeerTV() {
+    if (peerTV) { try { peerTV.destroy(); } catch (e) {} }
+    peerTV = null;
+    conexoesCelular = [];
+    if (celularConectado) {
+      celularConectado = false;
+      mostrarIndicadorCelular(false);
+      avisarPagina("celular-desconectado");
+    }
+  }
+  function iniciarControleCelular(codigo) {
+    if (codigo) codigoSala = String(codigo).toUpperCase();
+    if (!codigoSala) codigoSala = gerarCodigoSala();
+    try { sessionStorage.setItem("jogosnatv-sala", codigoSala); } catch (e) {}
+    if (peerTV || peerIncompativel) return codigoSala;
+    carregarPeerJS(function (ok) {
+      if (!ok) { avisarPagina("celular-erro"); agendarRetryPeer(12000); return; }
+      criarPeerTV();
+    });
+    return codigoSala;
+  }
+  function criarPeerTV() {
+    if (peerTV || !window.Peer) return;
+    try {
+      peerTV = new window.Peer("jogosnatv-" + codigoSala, { debug: 0 });
+    } catch (e) {
+      peerTV = null;
+      avisarPagina("celular-erro");
+      agendarRetryPeer(8000);
+      return;
+    }
+    peerTV.on("connection", function (conn) {
+      conexoesCelular.push(conn);
+      conn.on("open", function () { aoConectarCelular(); });
+      conn.on("data", function (msg) { tratarMensagemCelular(msg, conn); });
+      conn.on("close", function () { aoDesconectarCelular(conn); });
+      conn.on("error", function () { aoDesconectarCelular(conn); });
+    });
+    peerTV.on("disconnected", function () {
+      try { peerTV.reconnect(); }
+      catch (e) { destruirPeerTV(); agendarRetryPeer(4000); }
+    });
+    peerTV.on("error", function (err) {
+      var tipo = err && err.type;
+      if (tipo === "browser-incompatible") {
+        peerIncompativel = true;
+        destruirPeerTV();
+        avisarPagina("celular-erro");
+      } else if (tipo === "unavailable-id") {
+        /* a página anterior ainda está soltando o código: tenta de novo já já */
+        destruirPeerTV();
+        agendarRetryPeer(1500);
+      } else {
+        destruirPeerTV();
+        avisarPagina("celular-erro");
+        agendarRetryPeer(6000);
+      }
+    });
+  }
+  function aoConectarCelular() {
+    var primeiraVez = !celularConectado;
+    celularConectado = true;
+    mostrarIndicadorCelular(true);
+    avisarPagina("celular-conectado");
+    var anunciado = false;
+    try { anunciado = sessionStorage.getItem("jogosnatv-celular-anunciado") === "1"; } catch (e) {}
+    if (primeiraVez && !anunciado) {
+      try { sessionStorage.setItem("jogosnatv-celular-anunciado", "1"); } catch (e) {}
+      interagiu = true; audio();
+      SFX.confirmar();
+      falar("Celular conectado!");
+    }
+  }
+  function aoDesconectarCelular(conn) {
+    conexoesCelular = conexoesCelular.filter(function (c) { return c !== conn; });
+    var algumaAberta = conexoesCelular.some(function (c) { return c.open; });
+    if (!algumaAberta && celularConectado) {
+      celularConectado = false;
+      mostrarIndicadorCelular(false);
+      avisarPagina("celular-desconectado");
+    }
+  }
+  function mostrarIndicadorCelular(mostrar) {
+    if (!indicadorEl) {
+      indicadorEl = document.createElement("div");
+      indicadorEl.id = "celular-indicador";
+      indicadorEl.textContent = "📱 Celular conectado";
+      indicadorEl.setAttribute("aria-hidden", "true");
+      document.body.appendChild(indicadorEl);
+    }
+    indicadorEl.classList.toggle("on", !!mostrar);
+  }
+  function enviarTeclaCelular(tecla) {
+    interagiu = true; audio();
+    if (tecla === "Enter" || tecla === " ") {
+      var el = document.activeElement;
+      if (el && el !== document.body &&
+          (el.tagName === "BUTTON" || el.tagName === "A")) {
+        el.click();
+        return;
+      }
+    }
+    var alvo = document.activeElement && document.activeElement !== document.body
+      ? document.activeElement : document.body;
+    alvo.dispatchEvent(new KeyboardEvent("keydown", {
+      key: tecla, bubbles: true, cancelable: true
+    }));
+  }
+  function garantirCursor() {
+    if (!cursorEl) {
+      cursorEl = document.createElement("div");
+      cursorEl.id = "cursor-celular";
+      cursorEl.setAttribute("aria-hidden", "true");
+      document.body.appendChild(cursorEl);
+    }
+    cursorX = Math.max(0, Math.min(window.innerWidth - 1, cursorX));
+    cursorY = Math.max(0, Math.min(window.innerHeight - 1, cursorY));
+    cursorEl.style.left = cursorX + "px";
+    cursorEl.style.top = cursorY + "px";
+    cursorEl.classList.add("on");
+    if (timerCursor) clearTimeout(timerCursor);
+    timerCursor = setTimeout(function () {
+      if (cursorEl) cursorEl.classList.remove("on");
+    }, 5000);
+    return cursorEl;
+  }
+  function moverCursorCelular(dx, dy) {
+    interagiu = true;
+    var escala = Math.max(1.6, window.innerWidth / 640);
+    cursorX += (Number(dx) || 0) * escala;
+    cursorY += (Number(dy) || 0) * escala;
+    garantirCursor();
+  }
+  function clicarCursorCelular() {
+    interagiu = true; audio();
+    var cursor = garantirCursor();
+    cursor.classList.remove("clicou");
+    void cursor.offsetWidth; /* reinicia a animação do clique */
+    cursor.classList.add("clicou");
+    var el = document.elementFromPoint(cursorX, cursorY);
+    if (!el) return;
+    var clicavel = el.closest ? el.closest("a[href],button:not([disabled])") : null;
+    if (clicavel) {
+      focar(clicavel, true);
+      clicavel.click();
+    } else {
+      el.dispatchEvent(new MouseEvent("click", {
+        bubbles: true, cancelable: true, clientX: cursorX, clientY: cursorY
+      }));
+    }
+  }
+  function tratarMensagemCelular(msg, conn) {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.tipo === "tecla") {
+      var permitidas = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Escape"];
+      if (permitidas.indexOf(msg.tecla) !== -1) enviarTeclaCelular(msg.tecla);
+    } else if (msg.tipo === "mouse") {
+      moverCursorCelular(msg.dx, msg.dy);
+    } else if (msg.tipo === "clique") {
+      clicarCursorCelular();
+    } else if (msg.tipo === "menu") {
+      if (!voltar() && document.body.getAttribute("data-pagina") === "jogo")
+        location.href = "../";
+    } else if (msg.tipo === "toggle" && (msg.qual === "voz" || msg.qual === "som")) {
+      var botao = $("[data-toggle='" + msg.qual + "']");
+      if (botao) botao.click();
+    } else if (msg.tipo === "ping") {
+      try { conn.send({ tipo: "pong" }); } catch (e) {}
+    }
+  }
+  window.ControleCelular = {
+    iniciar: iniciarControleCelular,
+    codigo: function () { return codigoSala; },
+    conectado: function () { return celularConectado; },
+    falar: falar
+  };
+  /* ao trocar de página, solta o código para a próxima página pegar de volta */
+  window.addEventListener("pagehide", function () {
+    if (timerRetryPeer) { clearTimeout(timerRetryPeer); timerRetryPeer = null; }
+    destruirPeerTV();
+  });
+  window.addEventListener("pageshow", function () {
+    if (codigoSala && !peerTV) iniciarControleCelular(codigoSala);
+  });
+  /* já tinha código nesta aba: reconecta sozinho, sem mostrar nada */
+  if (codigoSala) iniciarControleCelular(codigoSala);
+
   /* ---------------- mascote animado (SVG) ---------------- */
   function mascote(anim, cor) {
     return '<svg class="mascote anim-' + anim + '" viewBox="0 0 200 244" role="img" aria-label="Personagem demonstrando a brincadeira" style="--c:' + cor + '">' +

@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Controle — Jogos na TV</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;color:#fff;overflow:hidden;touch-action:manipulation;
+    font-family:"Baloo 2","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;
+    background:
+      radial-gradient(circle at 12% 14%,rgba(255,214,10,.22) 0 7px,transparent 8px),
+      radial-gradient(circle at 88% 10%,rgba(46,196,230,.24) 0 9px,transparent 10px),
+      radial-gradient(circle at 82% 90%,rgba(255,93,143,.22) 0 8px,transparent 9px),
+      linear-gradient(160deg,#241a7a,#17124f 55%,#100c3a);
+    padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;gap:12px;
+  }
+  header{display:flex;align-items:center;gap:10px}
+  h1{margin:0;font-size:clamp(24px,7vw,36px);line-height:1}
+  h1 .destaque{color:#ffd60a}
+  .espaco{flex:1}
+  #status{
+    font-weight:800;font-size:15px;border-radius:999px;padding:.45em .95em;
+    background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 2px rgba(255,255,255,.45);
+    white-space:nowrap;
+  }
+  #status.ok{background:#2fbf71;color:#063d1a;box-shadow:none}
+  /* tela de digitar o código */
+  #tela-codigo{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;text-align:center;
+  }
+  #tela-codigo p{margin:0;font-size:20px;font-weight:700;line-height:1.3;max-width:22em}
+  #campo-codigo{
+    width:min(320px,84vw);text-align:center;text-transform:uppercase;
+    font:inherit;font-size:56px;font-weight:800;letter-spacing:.22em;color:#1d1850;
+    border:6px dashed #ff5d8f;border-radius:24px;padding:.12em .1em .02em;background:#fff;
+    outline:none;
+  }
+  .btn{
+    border:0;border-radius:999px;background:#fffdf5;color:#1d1850;cursor:pointer;
+    font:inherit;font-weight:800;font-size:22px;line-height:1;
+    padding:.75em 1.4em;box-shadow:0 6px 0 rgba(0,0,0,.3);touch-action:manipulation;
+  }
+  .btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.3)}
+  .btn.primario{background:#ffd60a;color:#4a3200;font-size:26px}
+  .btn.pequeno{font-size:16px;padding:.6em 1.1em;background:rgba(255,255,255,.16);color:#fff;
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.5)}
+  /* controle */
+  #tela-controle{flex:1;display:none;flex-direction:column;gap:12px;min-height:0}
+  #tela-controle.on{display:flex}
+  #trackpad{
+    flex:0 0 27dvh;border-radius:28px;touch-action:none;position:relative;
+    background:linear-gradient(165deg,rgba(255,255,255,.2),rgba(255,255,255,.07));
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.45);
+    display:grid;place-items:center;text-align:center;padding:14px;
+    font-size:19px;font-weight:800;line-height:1.3;user-select:none;-webkit-user-select:none;
+  }
+  #trackpad .dedo{font-size:44px;display:block}
+  #trackpad.ativo{background:linear-gradient(165deg,rgba(255,214,10,.45),rgba(255,93,143,.3))}
+  .grade{
+    flex:1;min-height:0;display:grid;gap:12px;
+    grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+  }
+  .tecla{
+    border:0;border-radius:26px;cursor:pointer;touch-action:none;user-select:none;
+    -webkit-user-select:none;font:inherit;font-weight:800;color:#1d1850;
+    background:linear-gradient(165deg,#fff,#ffe9b8);box-shadow:0 7px 0 rgba(0,0,0,.3);
+    font-size:clamp(26px,9vw,44px);line-height:1.05;padding:6px;
+  }
+  .tecla small{display:block;font-size:15px;font-weight:800;opacity:.75}
+  .tecla:active,.tecla.pressionada{transform:translateY(5px);box-shadow:0 2px 0 rgba(0,0,0,.3);
+    background:#ffd60a}
+  .tecla.ok{background:#ffd60a;color:#4a3200;font-size:clamp(38px,13vw,64px);border-radius:50%}
+  .tecla.funcao{font-size:clamp(19px,6vw,28px);background:rgba(255,255,255,.16);color:#fff;
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.5)}
+  .rodape{display:flex;gap:10px;justify-content:center;align-items:center}
+  .rodape .codigo{font-weight:800;opacity:.9}
+</style>
+</head>
+<body>
+<header>
+  <h1>📱 <span class="destaque">Controle</span></h1>
+  <div class="espaco"></div>
+  <div id="status" role="status">Sem conexão</div>
+</header>
+
+<section id="tela-codigo">
+  <p>Digite o código de 4 letras que aparece na TV, em <b>📱 Celular</b>:</p>
+  <input id="campo-codigo" type="text" inputmode="text" autocomplete="off"
+         autocapitalize="characters" spellcheck="false" maxlength="4"
+         placeholder="ABCD" aria-label="Código da TV">
+  <button type="button" class="btn primario" id="btn-conectar">Conectar na TV ▶</button>
+</section>
+
+<section id="tela-controle" aria-label="Controle remoto">
+  <div id="trackpad" role="application"
+       aria-label="Mouse: arraste o dedo para mover o cursor na TV, toque para clicar">
+    <div><span class="dedo">👆</span>Arraste para mover o mouse na TV<br>Toque para clicar</div>
+  </div>
+  <div class="grade">
+    <button type="button" class="tecla funcao" data-acao="menu">🏠<small>Jogos</small></button>
+    <button type="button" class="tecla" data-tecla="ArrowUp" aria-label="Seta para cima">▲</button>
+    <button type="button" class="tecla funcao" data-tecla="Escape">↩<small>Voltar</small></button>
+    <button type="button" class="tecla" data-tecla="ArrowLeft" aria-label="Seta para esquerda">◀</button>
+    <button type="button" class="tecla ok" data-tecla="Enter">OK</button>
+    <button type="button" class="tecla" data-tecla="ArrowRight" aria-label="Seta para direita">▶</button>
+    <button type="button" class="tecla funcao" data-acao="voz">🗣️<small>Voz</small></button>
+    <button type="button" class="tecla" data-tecla="ArrowDown" aria-label="Seta para baixo">▼</button>
+    <button type="button" class="tecla funcao" data-acao="som">🎵<small>Som</small></button>
+  </div>
+  <div class="rodape">
+    <span class="codigo">Código: <span id="codigo-atual">----</span></span>
+    <button type="button" class="btn pequeno" id="btn-trocar">Trocar código</button>
+    <button type="button" class="btn pequeno" id="btn-tela-cheia">⛶ Tela cheia</button>
+  </div>
+</section>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var status = document.getElementById("status");
+  var telaCodigo = document.getElementById("tela-codigo");
+  var telaControle = document.getElementById("tela-controle");
+  var campo = document.getElementById("campo-codigo");
+  var peer = null, conn = null, codigo = null;
+  var conectado = false, timerRetry = null;
+
+  function porStatus(texto, ok) {
+    status.textContent = texto;
+    status.classList.toggle("ok", !!ok);
+  }
+  function vibrar(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms || 15); } catch (e) {}
+  }
+  function enviar(msg) {
+    if (conn && conn.open) {
+      try { conn.send(msg); return true; } catch (e) {}
+    }
+    porStatus("Reconectando…");
+    agendarRetry(600);
+    return false;
+  }
+  function agendarRetry(ms) {
+    if (timerRetry || !codigo) return;
+    timerRetry = setTimeout(function () {
+      timerRetry = null;
+      abrirConexao();
+    }, ms || 1800);
+  }
+  function conectar(cod) {
+    codigo = String(cod || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+    if (codigo.length !== 4) {
+      porStatus("Código de 4 letras");
+      campo.focus();
+      return;
+    }
+    try { localStorage.setItem("jogosnatv-codigo", codigo); } catch (e) {}
+    document.getElementById("codigo-atual").textContent = codigo;
+    telaCodigo.style.display = "none";
+    telaControle.classList.add("on");
+    if (!window.Peer) {
+      porStatus("Sem internet no celular");
+      return;
+    }
+    porStatus("Conectando…");
+    if (!peer) criarPeer();
+    else abrirConexao();
+    /* mantém a tela do celular acesa enquanto controla */
+    try {
+      if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {});
+    } catch (e) {}
+  }
+  function criarPeer() {
+    try { peer = new window.Peer({ debug: 0 }); }
+    catch (e) { porStatus("Não deu para conectar"); return; }
+    peer.on("open", abrirConexao);
+    peer.on("disconnected", function () {
+      conectado = false;
+      porStatus("Reconectando…");
+      try { peer.reconnect(); } catch (e) { agendarRetry(2000); }
+    });
+    peer.on("error", function (err) {
+      conectado = false;
+      if (err && err.type === "peer-unavailable") {
+        porStatus("Esperando a TV…");
+      } else {
+        porStatus("Reconectando…");
+      }
+      agendarRetry(2000);
+    });
+  }
+  function abrirConexao() {
+    if (!peer || peer.destroyed || !codigo) return;
+    if (conn && conn.open) return;
+    if (!peer.open) { agendarRetry(1200); return; }
+    try { conn = peer.connect("jogosnatv-" + codigo, { reliable: true }); }
+    catch (e) { agendarRetry(2000); return; }
+    conn.on("open", function () {
+      conectado = true;
+      porStatus("✅ Conectado à TV", true);
+      vibrar(40);
+      enviar({ tipo: "ping" });
+    });
+    conn.on("close", function () {
+      conectado = false;
+      porStatus("Reconectando…");
+      agendarRetry(1500); /* a TV trocou de página: conecta de novo sozinho */
+    });
+    conn.on("error", function () {
+      conectado = false;
+      agendarRetry(2000);
+    });
+  }
+
+  document.getElementById("btn-conectar").addEventListener("click", function () {
+    conectar(campo.value);
+  });
+  campo.addEventListener("input", function () {
+    campo.value = campo.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+  });
+  campo.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") conectar(campo.value);
+  });
+  document.getElementById("btn-trocar").addEventListener("click", function () {
+    codigo = null;
+    conectado = false;
+    if (timerRetry) { clearTimeout(timerRetry); timerRetry = null; }
+    if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+    telaControle.classList.remove("on");
+    telaCodigo.style.display = "";
+    porStatus("Sem conexão");
+    campo.focus();
+    campo.select();
+  });
+  document.getElementById("btn-tela-cheia").addEventListener("click", function () {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+    } catch (e) {}
+  });
+
+  /* ---- botões: setas repetem se segurar ---- */
+  function acaoDoBotao(botao) {
+    if (botao.getAttribute("data-tecla"))
+      return { tipo: "tecla", tecla: botao.getAttribute("data-tecla") };
+    var acao = botao.getAttribute("data-acao");
+    if (acao === "menu") return { tipo: "menu" };
+    if (acao === "voz" || acao === "som") return { tipo: "toggle", qual: acao };
+    return null;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".tecla"), function (botao) {
+    var timerEspera = null, timerRepete = null;
+    function parar() {
+      botao.classList.remove("pressionada");
+      if (timerEspera) { clearTimeout(timerEspera); timerEspera = null; }
+      if (timerRepete) { clearInterval(timerRepete); timerRepete = null; }
+    }
+    botao.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      botao.classList.add("pressionada");
+      vibrar(15);
+      var msg = acaoDoBotao(botao);
+      if (msg) enviar(msg);
+      if (msg && msg.tipo === "tecla" && msg.tecla.indexOf("Arrow") === 0) {
+        timerEspera = setTimeout(function () {
+          timerRepete = setInterval(function () { enviar(msg); }, 150);
+        }, 450);
+      }
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (evento) {
+      botao.addEventListener(evento, parar);
+    });
+    botao.addEventListener("click", function (e) {
+      if (e.detail === 0) { /* teclado / acessibilidade */
+        var msg = acaoDoBotao(botao);
+        if (msg) enviar(msg);
+      }
+    });
+    botao.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
+
+  /* ---- trackpad: arrastar move o cursor, tocar clica ---- */
+  var trackpad = document.getElementById("trackpad");
+  var arrastando = null, acumuladoX = 0, acumuladoY = 0, quadroPendente = false;
+  function despejarMovimento() {
+    quadroPendente = false;
+    if (acumuladoX || acumuladoY) {
+      enviar({ tipo: "mouse", dx: acumuladoX, dy: acumuladoY });
+      acumuladoX = 0; acumuladoY = 0;
+    }
+  }
+  trackpad.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    try { trackpad.setPointerCapture(e.pointerId); } catch (err) {}
+    arrastando = { x: e.clientX, y: e.clientY, inicio: Date.now(), andou: 0 };
+    trackpad.classList.add("ativo");
+  });
+  trackpad.addEventListener("pointermove", function (e) {
+    if (!arrastando) return;
+    e.preventDefault();
+    var dx = e.clientX - arrastando.x, dy = e.clientY - arrastando.y;
+    arrastando.x = e.clientX; arrastando.y = e.clientY;
+    arrastando.andou += Math.abs(dx) + Math.abs(dy);
+    acumuladoX += dx; acumuladoY += dy;
+    if (!quadroPendente) {
+      quadroPendente = true;
+      requestAnimationFrame(despejarMovimento);
+    }
+  });
+  function soltarTrackpad(e) {
+    if (!arrastando) return;
+    var foiToque = Date.now() - arrastando.inicio < 300 && arrastando.andou < 12;
+    arrastando = null;
+    trackpad.classList.remove("ativo");
+    despejarMovimento();
+    if (foiToque) { vibrar(20); enviar({ tipo: "clique" }); }
+  }
+  trackpad.addEventListener("pointerup", soltarTrackpad);
+  trackpad.addEventListener("pointercancel", soltarTrackpad);
+  trackpad.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  /* veio do QR code (?sala=CODIGO) ou já tinha código salvo: conecta direto */
+  var params = new URLSearchParams(location.search);
+  var daUrl = params.get("sala");
+  var salvo = null;
+  try { salvo = localStorage.getItem("jogosnatv-codigo"); } catch (e) {}
+  if (daUrl) {
+    campo.value = daUrl.toUpperCase();
+    conectar(daUrl);
+  } else if (salvo) {
+    campo.value = salvo;
+  }
+})();
+</script>
+</body>
+</html>
