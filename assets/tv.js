@@ -6,9 +6,17 @@
   var params = new URLSearchParams(location.search);
   var vozLigada = params.get("voz") !== "0";
   var somLigado = params.get("som") !== "0";
+  /* interagiu atravessa a troca de pagina (sessionStorage): o
+     OK/5 que abriu o jogo no menu conta como gesto, senao na
+     pagina do jogo interagiu nascia false, o autoplay das
+     instrucoes era bloqueado pela TV e elas nunca eram lidas */
   var interagiu = false;
+  try { interagiu = sessionStorage.getItem("jogosnatv-interagiu") === "1"; } catch (e) {}
+  function marcarInteracao() {
+    interagiu = true;
+    try { sessionStorage.setItem("jogosnatv-interagiu", "1"); } catch (e) {}
+  }
   var falaPendente = null;
-  var suprimirFalaFoco = false;
   var timers = [];
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -57,24 +65,58 @@
         mapaAudios = window.MAPA_AUDIOS || {};
         precarregarAudios();
         /* instruções esperando: tenta tocar sozinho ao abrir o jogo */
-        if (falaPendente && !interagiu) falar(falaPendente);
+        if (falaPendente && (!interagiu || window.__naInstrucao)) falar(falaPendente);
       };
       sc.onerror = function () { audiosGerados = false; mapaAudios = {}; };
       (document.head || document.documentElement).appendChild(sc);
     } catch (e) { audiosGerados = false; }
   })();
   var audiosPrecarregados = [];
+  var cacheAudiosFala = {};   /* arquivo -> <audio> ja baixando/baixado */
+  var geracaoFala = 0;        /* fala nova invalida callbacks da anterior */
+  var falaNoCelular = false;  /* ultima fala foi para o celular falar */
+  function precarregarArquivo(arquivo) {
+    if (!arquivo || cacheAudiosFala[arquivo]) return;
+    var a = new Audio();
+    a.preload = "auto";
+    a.src = baseAudios + arquivo;
+    try { a.load(); } catch (e) {}
+    cacheAudiosFala[arquivo] = a;
+    audiosPrecarregados.push(a);
+  }
+  /* nomes dos jogos da pagina atual do menu primeiro (e o que a
+     crianca ouve ao mover o foco), depois os das outras paginas:
+     sem isso o nome disputava download com dezenas de MP3 e a
+     fala saia atrasada na TV lenta */
+  function precarregarPrioritarios() {
+    if (!mapaAudios) return;
+    try {
+      /* listas separadas: seletor unico devolveria ordem do documento,
+         nao a prioridade (pagina atual antes das outras) */
+      [".pagina.ativa .cartao", ".cartao", "[data-fala]"].forEach(function (sel) {
+        $$(sel).forEach(function (el) {
+          var texto = el.getAttribute && el.getAttribute("data-fala");
+          if (texto) precarregarArquivo(mapaAudios[String(texto)]);
+        });
+      });
+    } catch (e) { /* sem pre-carregar, toca baixando na hora */ }
+  }
   function precarregarAudios() {
     try {
+      precarregarPrioritarios();
       var porJogo = window.MAPA_AUDIOS_POR_JOGO || {};
       var chave = (window.GAME && window.GAME.nome) ? window.GAME.nome : "menu";
       var lista = porJogo[chave] || [];
-      lista.forEach(function (arquivo) {
-        var a = new Audio();
-        a.preload = "auto";
-        a.src = baseAudios + arquivo;
-        audiosPrecarregados.push(a);
-      });
+      /* instrucoes primeiro: na lista do jogo elas vinham por
+         ultimo e disputavam download com dezenas de comandos */
+      if (falaPendente && mapaAudios) precarregarArquivo(mapaAudios[String(falaPendente)]);
+      /* no menu o resto entra depois, para nao roubar banda dos
+         nomes; no jogo pre-carrega ja, com as instrucoes na frente */
+      if (chave === "menu") {
+        setTimeout(function () { lista.forEach(precarregarArquivo); }, 1200);
+      } else {
+        lista.forEach(precarregarArquivo);
+      }
     } catch (e) { /* sem pre-carregar, toca baixando na hora */ }
   }
   function tocarAudioFala(texto, aoBloquear, aoTocar) {
@@ -82,27 +124,47 @@
     var arquivo = mapaAudios[String(texto)];
     if (!arquivo) return false;
     try {
-      if (!audioFala) {
-        audioFala = new Audio();
-        audioFala.preload = "auto";
-        audioFala.onended = function () { abaixarMusica(false); };
-        audioFala.onerror = function () { abaixarMusica(false); };
-      }
-      audioFala.pause(); /* fala nova corta a anterior */
+      var geracao = ++geracaoFala;
+      /* fala nova corta a anterior na hora, em qualquer caminho */
+      if (audioFala) { try { audioFala.pause(); } catch (e) {} }
       try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
-      audioFala.src = baseAudios + arquivo;
+      if (falaNoCelular) { falaNoCelular = false; enviarPararFalaParaCelular(); }
+      if (timerMusicaFalaCelular) {
+        clearTimeout(timerMusicaFalaCelular);
+        timerMusicaFalaCelular = null;
+      }
+      /* reutiliza o <audio> pre-carregado desse arquivo: trocar o
+         src de um elemento so fazia a TV recarregar o MP3 a cada
+         foco e o nome saia atrasado */
+      precarregarArquivo(arquivo);
+      audioFala = cacheAudiosFala[arquivo];
+      audioFala.onended = function () {
+        if (geracao === geracaoFala) abaixarMusica(false);
+      };
+      audioFala.onerror = function () {
+        if (geracao === geracaoFala) abaixarMusica(false);
+      };
+      try {
+        if (audioFala.readyState > 0) audioFala.currentTime = 0;
+      } catch (e) {}
       abaixarMusica(true);
       var promessa = audioFala.play();
       if (promessa && promessa.then) {
-        promessa.then(function () { if (aoTocar) aoTocar(); },
-          function () {
+        promessa.then(function () {
+            if (geracao === geracaoFala && aoTocar) aoTocar();
+          },
+          function (erro) {
+            /* play() abortado porque o foco ja mudou: nao falar o
+               nome antigo atrasado pelo caminho reserva */
+            if (geracao !== geracaoFala) return;
             abaixarMusica(false);
             /* autoplay bloqueado: guarda para a primeira tecla/toque */
-            if (aoBloquear) aoBloquear(); else falarSemAudio(texto);
+            if (aoBloquear) aoBloquear(erro); else falarSemAudio(texto);
           });
       } else if (aoTocar) {
         /* navegador antigo sem promessa: confere se realmente tocou */
         setTimeout(function () {
+          if (geracao !== geracaoFala) return;
           if (audioFala && !audioFala.paused) aoTocar();
           else if (aoBloquear) { abaixarMusica(false); aoBloquear(); }
         }, 350);
@@ -134,21 +196,32 @@
   }
   function falar(texto) {
     if (!vozLigada || !texto) return; /* voz desligada: nem na TV, nem no celular */
-    if (!interagiu) {
-      /* tenta tocar o MP3 sozinho (instruções ao abrir o jogo);
-         se a TV bloquear autoplay, fica pendente e toca na
-         primeira tecla/toque, sem precisar de botão "Ouvir" */
-      falaPendente = texto;
-      tocarAudioFala(texto, null, function () {
+    /* MP3 gerado tem prioridade. Se a TV bloquear o autoplay
+       (instruções ao abrir o jogo), a fala fica pendente e toca
+       na primeira tecla/toque ou nas tentativas da tela de
+       instruções — antes caía no speechSynthesis, que na LG
+       não tem voz pt e ficava mudo, e a instrução se perdia. */
+    var tocou = tocarAudioFala(texto, function (erro) {
+      if (erro && erro.name === "NotSupportedError") {
+        /* arquivo ainda não subiu para o GitHub: caminho reserva
+           (celular conectado) sem travar a tela */
         if (falaPendente === texto) falaPendente = null;
-      });
-      return;
-    }
-    if (tocarAudioFala(texto)) return; /* MP3 gerado tem prioridade */
+        falarSemAudio(texto);
+      } else if (!interagiu || window.__naInstrucao) {
+        falaPendente = texto;
+      } else {
+        falarSemAudio(texto);
+      }
+    }, function () {
+      if (falaPendente === texto) falaPendente = null;
+    });
+    if (tocou) return;
+    if (!mapaAudios) { falaPendente = texto; return; } /* mapa carregando */
     falarSemAudio(texto);
   }
   function falarSemAudio(texto) {
     if (!tvTemVozPt() && enviarFalaParaCelular(texto)) {
+      falaNoCelular = true;
       /* o celular virou a voz do jogo: abaixa a musiquinha da TV
          por um tempo estimado da fala, para dar para ouvir */
       abaixarMusica(true);
@@ -172,6 +245,8 @@
   }
   function pararFala() {
     falaPendente = null;
+    geracaoFala++; /* callbacks de play() antigo nao falam atrasado */
+    falaNoCelular = false;
     if (audioFala) {
       try { audioFala.pause(); audioFala.currentTime = 0; } catch (e) {}
       abaixarMusica(false);
@@ -384,186 +459,22 @@
     });
   });
 
-  /* ---------------- navegação por setas (controle remoto) ---------------- */
-  /* ultimo botao/cartao focado: se o clique do navegador da TV
-     roubar o foco (cursor do webOS), devolvemos para ele */
-  var ultimoFocado = null;
-  function modalPareamento() {
-    var m = $(".pareamento.on");
-    return (m && !m.hidden) ? m : null;
-  }
-  function focaveis() {
-    var modal = modalPareamento();
-    return $$("a[href],button:not([disabled])").filter(function (el) {
-      if (modal && !modal.contains(el)) return false;
-      var r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
-    });
-  }
-  function marcarFocado(el) {
-    $$(".focado").forEach(function (x) { if (x !== el) x.classList.remove("focado"); });
-    if (el && el.classList) { el.classList.add("focado"); ultimoFocado = el; }
-  }
-  function focar(el, silencioso) {
-    if (!el) return;
-    marcarFocado(el);
-    suprimirFalaFoco = !!silencioso;
-    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
-    suprimirFalaFoco = false;
-  }
-  document.addEventListener("focusin", function (e) {
-    var el = e.target;
-    if (el && (el.tagName === "A" || el.tagName === "BUTTON")) marcarFocado(el);
-    if (el && el.getAttribute && el.getAttribute("data-fala") && !suprimirFalaFoco && interagiu) {
-      falar(el.getAttribute("data-fala"));
+  /* ---------------- navegação (assets/navegacao.js) ----------------
+     Teclas, foco amarelo, clique devolvendo o foco e avanço de
+     página na borda da grade moram no arquivo próprio de
+     navegação; aqui só ligamos ele no motor. */
+  var navegacao = window.Navegacao.iniciar({
+    $: $, $$: $$, falar: falar, pararFala: pararFala, SFX: SFX,
+    audio: audio, tocarMusica: tocarMusica, musica: musica,
+    estado: {
+      interagiu: function () { return interagiu; },
+      marcarInteracao: marcarInteracao,
+      falaPendente: function () { return falaPendente; },
+      limparFalaPendente: function () { falaPendente = null; }
     }
   });
-  /* foco inicial num botao ao carregar (menu e jogos ja focam na
-     inicializacao; isto cobre o navegador largar o foco no body) */
-  window.addEventListener("load", function () {
-    var atual = document.activeElement;
-    if (!atual || atual === document.body || focaveis().indexOf(atual) === -1) {
-      var lista = focaveis();
-      if (lista.length) focar(ultimoFocado && lista.indexOf(ultimoFocado) !== -1
-        ? ultimoFocado : lista[0], true);
-    }
-  });
-  /* clicou dentro da pagina: quem manda sao os botoes. Clique num
-     botao/cartao foca ele; clique fora nao rouba o foco do botao. */
-  function cliqueNosBotoes(e) {
-    var alvo = e.target;
-    var clicavel = null;
-    while (alvo && alvo !== document.body) {
-      if (alvo.tagName === "A" || alvo.tagName === "BUTTON") { clicavel = alvo; break; }
-      alvo = alvo.parentNode;
-    }
-    if (clicavel) { focar(clicavel, true); return; }
-    setTimeout(function () {
-      var atual = document.activeElement;
-      var lista = focaveis();
-      if ((!atual || atual === document.body || lista.indexOf(atual) === -1) &&
-          ultimoFocado && lista.indexOf(ultimoFocado) !== -1) {
-        focar(ultimoFocado, true);
-      }
-    }, 0);
-  }
-  document.addEventListener("mousedown", cliqueNosBotoes, true);
-  document.addEventListener("click", cliqueNosBotoes, true);
-  function moverFoco(dir) {
-    var atual = document.activeElement;
-    var lista = focaveis();
-    if (!lista.length) return false;
-    if (!atual || lista.indexOf(atual) === -1) { focar(lista[0]); return true; }
-    var r = atual.getBoundingClientRect();
-    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    var melhor = null, melhorNota = Infinity;
-    lista.forEach(function (el) {
-      if (el === atual) return;
-      var q = el.getBoundingClientRect();
-      var qx = q.left + q.width / 2, qy = q.top + q.height / 2;
-      var dx = qx - cx, dy = qy - cy, primaria, secundaria;
-      if (dir === "right") { if (dx < 12) return; primaria = dx; secundaria = Math.abs(dy); }
-      else if (dir === "left") { if (dx > -12) return; primaria = -dx; secundaria = Math.abs(dy); }
-      else if (dir === "down") { if (dy < 12) return; primaria = dy; secundaria = Math.abs(dx); }
-      else { if (dy > -12) return; primaria = -dy; secundaria = Math.abs(dx); }
-      var nota = primaria + secundaria * 2.6;
-      if (nota < melhorNota) { melhorNota = nota; melhor = el; }
-    });
-    if (melhor) { SFX.mover(); focar(melhor); return true; }
-    return false;
-  }
-  function voltar() {
-    var menu = $("[data-voltar-menu]");
-    if (menu) { SFX.voltar(); pararFala(); location.href = menu.href; return true; }
-    return false;
-  }
-  /* Teclas do controle em fase de CAPTURA na window, antes de
-     qualquer outro handler: no navegador da LG (webOS) o handler
-     comum no document perdia para a navegacao espacial do
-     navegador, que movia o cursor em vez do foco amarelo.
-     Aceita e.key novo ("ArrowRight"), antigo ("Right") e so
-     keyCode/which (webOS velho as vezes nao manda e.key). */
-  window.addEventListener("keydown", function (e) {
-    var codigo = e.keyCode || e.which || 0;
-    var k = e.key || "";
-    /* numeros do controle tambem navegam (pedido do usuario: na LG
-       dele as setas so movem o cursor do navegador): 4 esquerda,
-       2 cima, 8 baixo, 6 direita, 5 confirma igual ao OK */
-    var dir = { ArrowRight: "right", Right: "right",
-                ArrowLeft: "left", Left: "left",
-                ArrowDown: "down", Down: "down",
-                ArrowUp: "up", Up: "up",
-                "4": "left", "2": "up", "8": "down", "6": "right" }[k] ||
-              { 39: "right", 37: "left", 40: "down", 38: "up",
-                52: "left", 100: "left", 50: "up", 98: "up",
-                56: "down", 104: "down", 54: "right", 102: "right" }[codigo];
-    var ehOk = k === "Enter" || k === " " || k === "Spacebar" || k === "5" ||
-               codigo === 13 || codigo === 32 ||
-               codigo === 53 || codigo === 101;
-    var ehVoltar = k === "Escape" || k === "BrowserBack" || k === "GoBack" ||
-                   codigo === 461 || codigo === 10009 ||
-                   codigo === 27 || codigo === 8;
-    if (!dir && !ehOk && !ehVoltar) return;
-    e.preventDefault();
-    e.stopPropagation();
-    var primeira = !interagiu;
-    interagiu = true; audio();
-    /* musiquinha comeca na primeira tecla (antes era outro
-       listener de keydown, que a captura agora intercepta) */
-    if (document.body.getAttribute("data-pagina") === "menu") tocarMusica("menu");
-    else if (musica.modo === "jogo" && !musica.timer) tocarMusica("jogo");
-    /* tela "Voce escolheu!": espera abrir o jogo, tecla nenhuma mexe */
-    if ($(".escolheu.on")) return;
-    var modal = modalPareamento();
-    if (modal) {
-      if (ehVoltar && !e.repeat) {
-        var fechar = $("#btn-fechar-pareamento", modal);
-        if (fechar) fechar.click();
-      } else if (ehOk && !e.repeat) {
-        var atualM = document.activeElement;
-        if (atualM && modal.contains(atualM) &&
-            (atualM.tagName === "BUTTON" || atualM.tagName === "A")) atualM.click();
-        else { var listaM = focaveis(); if (listaM.length) focar(listaM[0], true); }
-      }
-      return; /* setas nao mexem nos jogos atras do modal */
-    }
-    if (dir) {
-      /* na tela de instrucoes, a primeira seta destrava e toca as
-         instrucoes pendentes; no menu, o nome do jogo focado e
-         falado no lugar da saudacao */
-      var pendenteJogo = (primeira && falaPendente &&
-        document.body.getAttribute("data-pagina") === "jogo") ? falaPendente : null;
-      falaPendente = null;
-      if (!(window.__menuAresta && window.__menuAresta(dir))) {
-        var moveu = moverFoco(dir);
-        if (!moveu && window.__menuPagina) window.__menuPagina(dir);
-      }
-      if (pendenteJogo) falar(pendenteJogo);
-      return;
-    }
-    if (ehVoltar) { if (!e.repeat) voltar(); return; }
-    if (ehOk) {
-      if (primeira && falaPendente &&
-          document.body.getAttribute("data-pagina") !== "jogo") {
-        var f2 = falaPendente; falaPendente = null; falar(f2);
-      }
-      if (e.repeat) return;
-      var atual = document.activeElement;
-      if (atual && focaveis().indexOf(atual) !== -1) atual.click();
-      else { var lista = focaveis(); if (lista.length) focar(lista[0]); }
-    }
-  }, true);
-  document.addEventListener("pointerdown", function (e) {
-    var primeira = !interagiu;
-    interagiu = true; audio();
-    if (primeira && falaPendente &&
-        document.body.getAttribute("data-pagina") === "jogo" &&
-        !(e.target && e.target.textContent &&
-          e.target.textContent.indexOf("Começar") !== -1)) {
-      var f = falaPendente; falaPendente = null; falar(f);
-    }
-  }, true);
-
+  var focar = navegacao.focar;
+  var voltar = navegacao.voltar;
   /* ================================================================
      CONTROLE PELO CELULAR (dois caminhos, sem servidor próprio)
      A TV vira uma "sala" com código de 4 caracteres; o celular abre
@@ -1517,13 +1428,32 @@
   if (document.body.getAttribute("data-pagina") === "menu") {
     var paginas = $$(".pagina");
     var atual = 0;
-    function mostrarPagina(n, focoIdx) {
+    var timerDesliza = null;
+    /* dirAnim: 1 = avancou (pagina nova desliza da direita),
+       -1 = voltou (desliza da esquerda), 0/sem = sem animacao */
+    function mostrarPagina(n, focoIdx, dirAnim) {
+      var anterior = atual;
       atual = Math.max(0, Math.min(paginas.length - 1, n));
-      paginas.forEach(function (p, i) { p.classList.toggle("ativa", i === atual); });
+      paginas.forEach(function (p, i) {
+        p.classList.toggle("ativa", i === atual);
+        p.classList.remove("desliza-proxima");
+        p.classList.remove("desliza-anterior");
+      });
       $$(".pontos i").forEach(function (d, i) { d.classList.toggle("on", i === atual); });
       var rotulo = $("#rotulo-pagina");
       if (rotulo) rotulo.textContent = "Página " + (atual + 1) + " de " + paginas.length;
+      if (dirAnim && atual !== anterior) {
+        var paginaNova = paginas[atual];
+        void paginaNova.offsetWidth; /* reinicia a animacao se repetir rapido */
+        paginaNova.classList.add(dirAnim > 0 ? "desliza-proxima" : "desliza-anterior");
+        if (timerDesliza) clearTimeout(timerDesliza);
+        timerDesliza = setTimeout(function () {
+          paginaNova.classList.remove("desliza-proxima");
+          paginaNova.classList.remove("desliza-anterior");
+        }, 400);
+      }
       var cartoes = $$(".cartao", paginas[atual]);
+      precarregarPrioritarios(); /* nomes desta pagina ja baixando */
       if (cartoes.length) focar(cartoes[Math.min(focoIdx || 0, cartoes.length - 1)]);
     }
     /* na borda da grade, a seta vira a página em vez de pular para os botões do topo/rodapé */
@@ -1532,43 +1462,47 @@
       var cartoes = $$(".cartao", paginas[atual]);
       var idx = cartoes.indexOf(document.activeElement);
       if (idx === -1) return false;
-      var linha = Math.floor(idx / cols);
+      /* direita/6 no ultimo da fileira (jogo 3 ou 6): avanca de
+         pagina deslizando e o foco cai no primeiro jogo dela.
+         Na ultima pagina nao avanca: devolve false e o foco anda
+         para os botoes do topo/rodape como antes. */
       if (dir === "right" && idx % cols === cols - 1 && atual < paginas.length - 1) {
-        SFX.mover(); mostrarPagina(atual + 1, linha * cols);
-        falar("Mais jogos! Página " + (atual + 1));
+        SFX.mover(); mostrarPagina(atual + 1, 0, 1);
+        /* sem anuncio de pagina: so o nome do jogo focado, na hora */
         return true;
       }
+      /* espelho: esquerda/4 no primeiro da fileira volta de pagina
+         deslizando ao contrario, foco no ultimo jogo dela */
       if (dir === "left" && idx % cols === 0 && atual > 0) {
-        SFX.mover(); mostrarPagina(atual - 1, linha * cols + cols - 1);
-        falar("Página " + (atual + 1));
+        var ultimos = $$(".cartao", paginas[atual - 1]);
+        SFX.mover(); mostrarPagina(atual - 1, ultimos.length - 1, -1);
+        /* sem anuncio de pagina: so o nome do jogo focado, na hora */
         return true;
       }
       return false;
     };
     window.__menuPagina = function (dir) {
-      var cols = window.innerWidth >= window.innerHeight ? 3 : 2;
-      var cartoes = $$(".cartao", paginas[atual]);
-      var idx = cartoes.indexOf(document.activeElement);
       if (dir === "right" && atual < paginas.length - 1) {
-        SFX.mover(); mostrarPagina(atual + 1, idx >= 0 ? idx % cols : 0);
-        falar("Mais jogos! Página " + (atual + 1));
+        SFX.mover(); mostrarPagina(atual + 1, 0, 1);
+        /* sem anuncio de pagina: so o nome do jogo focado, na hora */
       } else if (dir === "left" && atual > 0) {
-        SFX.mover(); mostrarPagina(atual - 1, idx >= 0 ? (Math.floor(idx / cols) * cols + cols - 1) : 0);
-        falar("Página " + (atual + 1));
+        var ultimos = $$(".cartao", paginas[atual - 1]);
+        SFX.mover(); mostrarPagina(atual - 1, ultimos.length - 1, -1);
+        /* sem anuncio de pagina: so o nome do jogo focado, na hora */
       }
     };
     var btnAnt = $("#btn-anterior"), btnProx = $("#btn-proxima");
     if (btnAnt) btnAnt.addEventListener("click", function () {
-      if (atual > 0) { mostrarPagina(atual - 1, 0); falar("Página " + (atual + 1)); }
+      if (atual > 0) mostrarPagina(atual - 1, 0, -1); /* so o nome do jogo focado */
     });
     if (btnProx) btnProx.addEventListener("click", function () {
-      if (atual < paginas.length - 1) { mostrarPagina(atual + 1, 0); falar("Mais jogos! Página " + (atual + 1)); }
+      if (atual < paginas.length - 1) mostrarPagina(atual + 1, 0, 1); /* so o nome do jogo focado */
     });
     /* escolher um jogo: anuncia com voz, mostra a tela de escolha e só então abre o arquivo dele */
     $$(".cartao").forEach(function (cartao) {
       cartao.addEventListener("click", function (e) {
         e.preventDefault();
-        interagiu = true; audio(); SFX.confirmar();
+        marcarInteracao(); audio(); SFX.confirmar();
         var nome = cartao.getAttribute("data-nome");
         var tela = $("#escolheu");
         if (tela) {
@@ -1614,7 +1548,7 @@
       b.type = "button"; b.className = "btn " + (classe || "");
       b.innerHTML = rotulo;
       b.setAttribute("data-fala", fala || rotulo.replace(/<[^>]+>/g, ""));
-      b.addEventListener("click", function () { interagiu = true; audio(); acao.call(b); });
+      b.addEventListener("click", function () { marcarInteracao(); audio(); acao.call(b); });
       return b;
     }
     function porControles(lista, focoIdx) {
@@ -1647,6 +1581,15 @@
          tecla/toque). Sem voz nenhuma, ficam só escritas na tela.
          O botão principal é sempre o Começar. */
       if (!temVozDisponivel()) falaPendente = null;
+      /* se a primeira tentativa esbarrou no autoplay/mapa ainda
+         carregando, tenta de novo sozinho algumas vezes enquanto
+         a tela de instruções estiver aberta (Começar corta tudo:
+         __naInstrucao vira false e pararFala limpa a pendente) */
+      [700, 1800, 3500].forEach(function (ms) {
+        setTimeout(function () {
+          if (window.__naInstrucao && falaPendente && vozLigada) falar(falaPendente);
+        }, ms);
+      });
       var btnComecar = botao(
         "▶ Começar!",
         "primario",
