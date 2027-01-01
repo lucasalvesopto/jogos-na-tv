@@ -29,7 +29,10 @@ body{
 html[data-hatch-target="tv"] body{padding:6.5vh 6.5vw}
 html[data-hatch-target="tv"] .focado{transform:scale(1.03)}
 html[data-hatch-target="tv"] :focus-visible{transform:scale(1.03)}
-a,button{font-family:inherit;cursor:pointer}
+a,button{font-family:inherit}
+/* sem cursor do navegador da TV: quem navega e o foco amarelo
+   dos botoes (o clique continua funcionando, so nao aparece) */
+html,body,a,button{cursor:none}
 :focus{outline:none}
 .focado,:focus{
   outline:6px solid var(--yellow)!important;outline-offset:3px;

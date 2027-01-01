@@ -385,24 +385,70 @@
   });
 
   /* ---------------- navegação por setas (controle remoto) ---------------- */
+  /* ultimo botao/cartao focado: se o clique do navegador da TV
+     roubar o foco (cursor do webOS), devolvemos para ele */
+  var ultimoFocado = null;
+  function modalPareamento() {
+    var m = $(".pareamento.on");
+    return (m && !m.hidden) ? m : null;
+  }
   function focaveis() {
+    var modal = modalPareamento();
     return $$("a[href],button:not([disabled])").filter(function (el) {
+      if (modal && !modal.contains(el)) return false;
       var r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
     });
   }
+  function marcarFocado(el) {
+    $$(".focado").forEach(function (x) { if (x !== el) x.classList.remove("focado"); });
+    if (el && el.classList) { el.classList.add("focado"); ultimoFocado = el; }
+  }
   function focar(el, silencioso) {
     if (!el) return;
+    marcarFocado(el);
     suprimirFalaFoco = !!silencioso;
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
     suprimirFalaFoco = false;
   }
   document.addEventListener("focusin", function (e) {
     var el = e.target;
+    if (el && (el.tagName === "A" || el.tagName === "BUTTON")) marcarFocado(el);
     if (el && el.getAttribute && el.getAttribute("data-fala") && !suprimirFalaFoco && interagiu) {
       falar(el.getAttribute("data-fala"));
     }
   });
+  /* foco inicial num botao ao carregar (menu e jogos ja focam na
+     inicializacao; isto cobre o navegador largar o foco no body) */
+  window.addEventListener("load", function () {
+    var atual = document.activeElement;
+    if (!atual || atual === document.body || focaveis().indexOf(atual) === -1) {
+      var lista = focaveis();
+      if (lista.length) focar(ultimoFocado && lista.indexOf(ultimoFocado) !== -1
+        ? ultimoFocado : lista[0], true);
+    }
+  });
+  /* clicou dentro da pagina: quem manda sao os botoes. Clique num
+     botao/cartao foca ele; clique fora nao rouba o foco do botao. */
+  function cliqueNosBotoes(e) {
+    var alvo = e.target;
+    var clicavel = null;
+    while (alvo && alvo !== document.body) {
+      if (alvo.tagName === "A" || alvo.tagName === "BUTTON") { clicavel = alvo; break; }
+      alvo = alvo.parentNode;
+    }
+    if (clicavel) { focar(clicavel, true); return; }
+    setTimeout(function () {
+      var atual = document.activeElement;
+      var lista = focaveis();
+      if ((!atual || atual === document.body || lista.indexOf(atual) === -1) &&
+          ultimoFocado && lista.indexOf(ultimoFocado) !== -1) {
+        focar(ultimoFocado, true);
+      }
+    }, 0);
+  }
+  document.addEventListener("mousedown", cliqueNosBotoes, true);
+  document.addEventListener("click", cliqueNosBotoes, true);
   function moverFoco(dir) {
     var atual = document.activeElement;
     var lista = focaveis();
@@ -431,33 +477,75 @@
     if (menu) { SFX.voltar(); pararFala(); location.href = menu.href; return true; }
     return false;
   }
-  document.addEventListener("keydown", function (e) {
+  /* Teclas do controle em fase de CAPTURA na window, antes de
+     qualquer outro handler: no navegador da LG (webOS) o handler
+     comum no document perdia para a navegacao espacial do
+     navegador, que movia o cursor em vez do foco amarelo.
+     Aceita e.key novo ("ArrowRight"), antigo ("Right") e so
+     keyCode/which (webOS velho as vezes nao manda e.key). */
+  window.addEventListener("keydown", function (e) {
+    var codigo = e.keyCode || e.which || 0;
+    var k = e.key || "";
+    var dir = { ArrowRight: "right", Right: "right",
+                ArrowLeft: "left", Left: "left",
+                ArrowDown: "down", Down: "down",
+                ArrowUp: "up", Up: "up" }[k] ||
+              { 39: "right", 37: "left", 40: "down", 38: "up" }[codigo];
+    var ehOk = k === "Enter" || k === " " || k === "Spacebar" ||
+               codigo === 13 || codigo === 32;
+    var ehVoltar = k === "Escape" || k === "BrowserBack" || k === "GoBack" ||
+                   codigo === 461 || codigo === 10009 ||
+                   codigo === 27 || codigo === 8;
+    if (!dir && !ehOk && !ehVoltar) return;
+    e.preventDefault();
+    e.stopPropagation();
     var primeira = !interagiu;
     interagiu = true; audio();
-    var k = e.key;
-    var dir = { ArrowRight: "right", ArrowLeft: "left", ArrowDown: "down", ArrowUp: "up" }[k];
+    /* musiquinha comeca na primeira tecla (antes era outro
+       listener de keydown, que a captura agora intercepta) */
+    if (document.body.getAttribute("data-pagina") === "menu") tocarMusica("menu");
+    else if (musica.modo === "jogo" && !musica.timer) tocarMusica("jogo");
+    /* tela "Voce escolheu!": espera abrir o jogo, tecla nenhuma mexe */
+    if ($(".escolheu.on")) return;
+    var modal = modalPareamento();
+    if (modal) {
+      if (ehVoltar && !e.repeat) {
+        var fechar = $("#btn-fechar-pareamento", modal);
+        if (fechar) fechar.click();
+      } else if (ehOk && !e.repeat) {
+        var atualM = document.activeElement;
+        if (atualM && modal.contains(atualM) &&
+            (atualM.tagName === "BUTTON" || atualM.tagName === "A")) atualM.click();
+        else { var listaM = focaveis(); if (listaM.length) focar(listaM[0], true); }
+      }
+      return; /* setas nao mexem nos jogos atras do modal */
+    }
     if (dir) {
-      e.preventDefault();
-      /* na tela de instruções, a primeira seta destrava e toca as
-         instruções pendentes; no menu, o nome do jogo focado é
-         falado no lugar da saudação */
+      /* na tela de instrucoes, a primeira seta destrava e toca as
+         instrucoes pendentes; no menu, o nome do jogo focado e
+         falado no lugar da saudacao */
       var pendenteJogo = (primeira && falaPendente &&
         document.body.getAttribute("data-pagina") === "jogo") ? falaPendente : null;
       falaPendente = null;
-      if (window.__menuAresta && window.__menuAresta(dir)) return;
-      var moveu = moverFoco(dir);
-      if (!moveu && window.__menuPagina) window.__menuPagina(dir);
+      if (!(window.__menuAresta && window.__menuAresta(dir))) {
+        var moveu = moverFoco(dir);
+        if (!moveu && window.__menuPagina) window.__menuPagina(dir);
+      }
       if (pendenteJogo) falar(pendenteJogo);
       return;
     }
-    if (k === "Escape" || k === "BrowserBack" || k === "GoBack" || e.keyCode === 461 || e.keyCode === 10009) {
-      e.preventDefault(); voltar(); return;
+    if (ehVoltar) { if (!e.repeat) voltar(); return; }
+    if (ehOk) {
+      if (primeira && falaPendente &&
+          document.body.getAttribute("data-pagina") !== "jogo") {
+        var f2 = falaPendente; falaPendente = null; falar(f2);
+      }
+      if (e.repeat) return;
+      var atual = document.activeElement;
+      if (atual && focaveis().indexOf(atual) !== -1) atual.click();
+      else { var lista = focaveis(); if (lista.length) focar(lista[0]); }
     }
-    if ((k === "Enter" || k === " ") && primeira && falaPendente &&
-        document.body.getAttribute("data-pagina") !== "jogo") {
-      var f2 = falaPendente; falaPendente = null; falar(f2);
-    }
-  });
+  }, true);
   document.addEventListener("pointerdown", function (e) {
     var primeira = !interagiu;
     interagiu = true; audio();
