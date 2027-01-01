@@ -64,8 +64,11 @@
       sc.onload = function () {
         mapaAudios = window.MAPA_AUDIOS || {};
         precarregarAudios();
-        /* instruções esperando: tenta tocar sozinho ao abrir o jogo */
-        if (falaPendente && (!interagiu || window.__naInstrucao)) falar(falaPendente);
+        /* fala esperando o mapa (instruções ao abrir o jogo ou a
+           escolha no menu): toca a mais recente. Antes, com
+           interagiu=true no menu, a escolha era descartada e o
+           "Você escolheu X!" nunca saía na TV. */
+        if (falaPendente) falar(falaPendente);
       };
       sc.onerror = function () { audiosGerados = false; mapaAudios = {}; };
       (document.head || document.documentElement).appendChild(sc);
@@ -97,6 +100,11 @@
         $$(sel).forEach(function (el) {
           var texto = el.getAttribute && el.getAttribute("data-fala");
           if (texto) precarregarArquivo(mapaAudios[String(texto)]);
+          /* e a frase de escolha do cartão, para tocar na hora
+             do OK sem esperar download */
+          var nomeCartao = el.getAttribute && el.getAttribute("data-nome");
+          if (nomeCartao)
+            precarregarArquivo(mapaAudios["Você escolheu " + nomeCartao + "!"]);
         });
       });
     } catch (e) { /* sem pre-carregar, toca baixando na hora */ }
@@ -119,7 +127,7 @@
       }
     } catch (e) { /* sem pre-carregar, toca baixando na hora */ }
   }
-  function tocarAudioFala(texto, aoBloquear, aoTocar) {
+  function tocarAudioFala(texto, aoBloquear, aoTocar, aoTerminar) {
     if (!mapaAudios) return false;
     var arquivo = mapaAudios[String(texto)];
     if (!arquivo) return false;
@@ -139,10 +147,16 @@
       precarregarArquivo(arquivo);
       audioFala = cacheAudiosFala[arquivo];
       audioFala.onended = function () {
-        if (geracao === geracaoFala) abaixarMusica(false);
+        if (geracao === geracaoFala) {
+          abaixarMusica(false);
+          if (aoTerminar) aoTerminar();
+        }
       };
       audioFala.onerror = function () {
-        if (geracao === geracaoFala) abaixarMusica(false);
+        if (geracao === geracaoFala) {
+          abaixarMusica(false);
+          if (aoTerminar) aoTerminar();
+        }
       };
       try {
         if (audioFala.readyState > 0) audioFala.currentTime = 0;
@@ -194,7 +208,7 @@
   function temVozDisponivel() {
     return vozLigada && (audiosGerados || tvTemVozPt() || celularConectado);
   }
-  function falar(texto) {
+  function falar(texto, aoTerminar) {
     if (!vozLigada || !texto) return; /* voz desligada: nem na TV, nem no celular */
     /* MP3 gerado tem prioridade. Se a TV bloquear o autoplay
        (instruções ao abrir o jogo), a fala fica pendente e toca
@@ -214,7 +228,7 @@
       }
     }, function () {
       if (falaPendente === texto) falaPendente = null;
-    });
+    }, aoTerminar);
     if (tocou) return;
     if (!mapaAudios) { falaPendente = texto; return; } /* mapa carregando */
     falarSemAudio(texto);
@@ -1511,9 +1525,18 @@
           $("#escolheu-nome").textContent = nome;
           tela.classList.add("on");
         }
-        falar("Você escolheu " + nome + "!");
         var destino = cartao.href;
-        setTimeout(function () { location.href = destino; }, vozLigada ? 1650 : 750);
+        var jaAbriu = false;
+        function abrirJogo() {
+          if (jaAbriu) return;
+          jaAbriu = true;
+          location.href = destino;
+        }
+        /* a frase tem MP3 gerado ("Você escolheu X!") e toca na
+           própria TV, sem speechSynthesis nem celular; o jogo só
+           abre quando ela termina (teto de segurança de 4,2s) */
+        falar("Você escolheu " + nome + "!", abrirJogo);
+        setTimeout(abrirJogo, vozLigada ? 4200 : 750);
       });
     });
     atualizarToggles();
