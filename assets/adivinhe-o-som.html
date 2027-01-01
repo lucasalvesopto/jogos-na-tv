@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Adivinhe o Som — Jogos na TV</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tv.css">
+</head>
+
+<body data-pagina="jogo">
+<header class="topo">
+  <a class="btn fantasma" href="../" data-leva-config="../" data-voltar-menu data-fala="Voltar para os jogos">◀ Jogos</a>
+  <h1 id="titulo-jogo" style="color:#4361ee">Adivinhe o Som</h1>
+  <div class="espaco"></div>
+  <button type="button" class="btn fantasma" data-toggle="voz" aria-pressed="true">🗣️ Voz: ligada</button>
+  <button type="button" class="btn fantasma" data-toggle="som" aria-pressed="true">🎵 Som: ligado</button>
+</header>
+<main class="palco" id="palco">
+  <noscript><ol class="passos"><li>A TV vai fazer um som misterioso.</li><li>Escutem bem quietinhos e gritem o que é!</li><li>O adulto revela a resposta. Quem acertou bate palma!</li></ol></noscript>
+</main>
+<nav class="controles" id="controles" aria-label="Controles do jogo"></nav>
+<script>window.GAME = {"nome": "Adivinhe o Som", "cor": "#4361ee", "anim": "pensar", "tipo": "som", "passos": ["A TV vai fazer um som misterioso.", "Escutem bem quietinhos e gritem o que é!", "O adulto revela a resposta. Quem acertou bate palma!"], "itens": [{"nome": "A CAMPAINHA DA PORTA!", "som": "campainha", "dica": "Ding-dong! Quem será que chegou?"}, {"nome": "O SINO DA IGREJA!", "som": "sino", "dica": "Blém, blém! Hora do culto!"}, {"nome": "UM APITO!", "som": "apito", "dica": "Piiii! Igual ao do juiz de futebol!"}, {"nome": "UM TAMBOR!", "som": "tambor", "dica": "Tum, tum, tum! Que ritmo legal!"}, {"nome": "O TELEFONE TOCANDO!", "som": "telefone", "dica": "Trim, trim! Alô, quem fala?"}, {"nome": "UM PASSARINHO!", "som": "passarinho", "dica": "Piu, piu! Cantando de manhãzinha!"}, {"nome": "A BUZINA DO CARRO!", "som": "buzina", "dica": "Bi, bi! Sai da frente!"}, {"nome": "A CHUVA CAINDO!", "som": "chuva", "dica": "Barulhinho bom para dormir!"}, {"nome": "UM TREM!", "som": "trem", "dica": "Piuí! O trem vem chegando!"}, {"nome": "O RELÓGIO FAZENDO TIC-TAC!", "som": "relogio", "dica": "Tic-tac, tic-tac, sem parar!"}, {"nome": "UM GATINHO!", "som": "gato", "dica": "Miau! Quem quer leite?"}, {"nome": "UM CACHORRINHO!", "som": "cachorro", "dica": "Au, au! O melhor amigo!"}, {"nome": "UMA VACA!", "som": "vaca", "dica": "Muuu! Dá leite bem gostoso!"}, {"nome": "UM GALO!", "som": "galo", "dica": "Cócoricó! Acorda, pessoal!"}, {"nome": "PALMAS!", "som": "palmas", "dica": "Todo mundo batendo palma junto!"}]};</script>
+<script src="tv.js"></script>
+</body>
+</html>

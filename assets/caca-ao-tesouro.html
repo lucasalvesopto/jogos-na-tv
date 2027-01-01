@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Caça ao Tesouro — Jogos na TV</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tv.css">
+</head>
+
+<body data-pagina="jogo">
+<header class="topo">
+  <a class="btn fantasma" href="../" data-leva-config="../" data-voltar-menu data-fala="Voltar para os jogos">◀ Jogos</a>
+  <h1 id="titulo-jogo" style="color:#fb8500">Caça ao Tesouro</h1>
+  <div class="espaco"></div>
+  <button type="button" class="btn fantasma" data-toggle="voz" aria-pressed="true">🗣️ Voz: ligada</button>
+  <button type="button" class="btn fantasma" data-toggle="som" aria-pressed="true">🎵 Som: ligado</button>
+</header>
+<main class="palco" id="palco">
+  <noscript><ol class="passos"><li>A TV vai dar uma missão de caça ao tesouro.</li><li>Procurem pela casa, sem correr na escada e sem subir nos móveis.</li><li>Quem achar primeiro grita: achei! e traz para mostrar.</li></ol></noscript>
+</main>
+<nav class="controles" id="controles" aria-label="Controles do jogo"></nav>
+<script>window.GAME = {"nome": "Caça ao Tesouro", "cor": "#fb8500", "anim": "procurar", "tipo": "caca", "passos": ["A TV vai dar uma missão de caça ao tesouro.", "Procurem pela casa, sem correr na escada e sem subir nos móveis.", "Quem achar primeiro grita: achei! e traz para mostrar."], "itens": ["Achem alguma coisa bem macia!", "Achem um objeto redondo!", "Achem algo que comece com a letra B!", "Achem alguma coisa azul!", "Achem um objeto que faça barulho!", "Achem algo bem pequenininho!", "Achem uma coisa com cheiro bom!", "Achem um objeto que comece com a letra M!", "Achem algo que tenha rodas!", "Achem uma coisa que a gente usa para comer!", "Achem algo amarelo igual ao sol!", "Achem um objeto quadrado!", "Achem uma coisa que comece com a letra P!", "Achem algo que serve para desenhar!", "Achem uma coisa bem fofinha para abraçar!", "Achem um objeto que comece com a letra C!", "Achem algo que brilhe!", "Achem uma coisa que a gente veste nos pés!"]};</script>
+<script src="tv.js"></script>
+</body>
+</html>

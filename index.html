@@ -1,329 +1,63 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
 <title>Jogos na TV</title>
-<style>
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%;overflow:hidden}
-  body{
-    font-family:"Comic Sans MS","Chalkboard SE","Segoe UI Rounded",Verdana,sans-serif;
-    background:linear-gradient(160deg,#3b1d8f 0%,#6d28d9 45%,#db2777 100%);
-    color:#fff;display:flex;flex-direction:column;align-items:center;
-    padding:2.2vh 3vw 2.6vh;position:relative;
-  }
-  /* estrelinhas de fundo */
-  .ceu{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-  .estrela{position:absolute;color:#ffe066;opacity:.75;animation:piscar 2.4s ease-in-out infinite}
-  @keyframes piscar{0%,100%{opacity:.25;transform:scale(.8) rotate(0deg)}50%{opacity:.95;transform:scale(1.25) rotate(20deg)}}
-  .bolha{position:absolute;border-radius:50%;opacity:.16;animation:subir linear infinite}
-  @keyframes subir{from{transform:translateY(12vh)}to{transform:translateY(-115vh)}}
-
-  header{text-align:center;z-index:2;margin-bottom:1.6vh}
-  h1{
-    font-size:clamp(44px,8.5vh,104px);line-height:1;letter-spacing:1px;
-    text-shadow:0 4px 0 #7c2d12,0 8px 22px rgba(0,0,0,.45);
-  }
-  h1 .c1{color:#ffe066}h1 .c2{color:#7bf1a8}h1 .c3{color:#6ee7ff}h1 .c4{color:#ffb3d9}
-  .subtitulo{
-    margin-top:.8vh;font-size:clamp(18px,3.1vh,34px);font-weight:bold;color:#fff7d6;
-    text-shadow:0 2px 8px rgba(0,0,0,.5);
-  }
-  .setas{display:inline-block;animation:balancar 1.6s ease-in-out infinite}
-  @keyframes balancar{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
-
-  main{
-    z-index:2;flex:1;width:100%;max-width:1720px;
-    display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;
-    gap:2.2vh 1.6vw;min-height:0;
-  }
-  .cartao{
-    border:none;cursor:pointer;font-family:inherit;color:#fff;text-align:center;
-    border-radius:28px;padding:1.6vh 1vw 1.4vh;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6vh;
-    box-shadow:0 10px 0 rgba(0,0,0,.28),0 18px 34px rgba(0,0,0,.35);
-    outline:none;position:relative;
-    transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
-    filter:saturate(.92) brightness(.94);
-  }
-  .cartao .icone{font-size:clamp(44px,9.5vh,110px);line-height:1.05;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
-  .cartao .nome{font-size:clamp(24px,4.3vh,50px);font-weight:900;line-height:1.08;text-shadow:0 3px 0 rgba(0,0,0,.3)}
-  .cartao .descricao{font-size:clamp(15px,2.45vh,27px);font-weight:bold;opacity:.95;line-height:1.15}
-  .cartao.foco{
-    transform:scale(1.07) rotate(-.6deg);z-index:3;filter:saturate(1.15) brightness(1.08);
-    box-shadow:0 0 0 7px #fff,0 0 0 15px #ffd60a,0 0 46px 14px rgba(255,214,10,.85),0 22px 40px rgba(0,0,0,.45);
-  }
-  .cartao.foco .icone{animation:pular .55s ease-in-out infinite alternate}
-  @keyframes pular{from{transform:translateY(0) scale(1)}to{transform:translateY(-1.2vh) scale(1.12) rotate(4deg)}}
-  .cartao.escolhido{animation:comemorar .5s ease-in-out 2}
-  @keyframes comemorar{0%,100%{transform:scale(1.07)}50%{transform:scale(1.18) rotate(2deg)}}
-
-  .g1{background:linear-gradient(150deg,#f59e0b,#ef4444)}
-  .g2{background:linear-gradient(150deg,#06b6d4,#3b82f6)}
-  .g3{background:linear-gradient(150deg,#22c55e,#0d9488)}
-  .g4{background:linear-gradient(150deg,#8b5cf6,#6d28d9)}
-  .g5{background:linear-gradient(150deg,#ec4899,#be185d)}
-  .g6{background:linear-gradient(150deg,#f97316,#db2777)}
-  .g7{background:linear-gradient(150deg,#38bdf8,#2563eb)}
-  .g8{background:linear-gradient(150deg,#475569,#1e293b)}
-
-  footer{
-    z-index:2;margin-top:1.8vh;font-size:clamp(16px,2.7vh,30px);font-weight:bold;
-    background:rgba(0,0,0,.32);border:3px solid rgba(255,255,255,.35);
-    padding:.9vh 2.2vw;border-radius:999px;text-shadow:0 2px 6px rgba(0,0,0,.6);
-    white-space:nowrap;
-  }
-  .confete{position:absolute;top:-4vh;z-index:5;pointer-events:none;border-radius:3px;animation:cair linear forwards}
-  @keyframes cair{to{transform:translateY(112vh) rotate(720deg)}}
-
-  @media (max-aspect-ratio:1/1){
-    main{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(4,1fr)}
-    footer{white-space:normal;text-align:center}
-  }
-</style>
-</head>
-<body>
-<div class="ceu" id="ceu" aria-hidden="true"></div>
-
-<header>
-  <h1><span class="c1">🎈 Jogos</span> <span class="c2">na</span> <span class="c3">TV</span> <span class="c4">🎉</span></h1>
-  <div class="subtitulo"><span class="setas">⬅️ ⬆️ ⬇️ ➡️</span> Escolha um jogo com as setinhas e aperte <b>OK</b>!</div>
-</header>
-
-<main id="menu" role="menu" aria-label="Escolha um jogo">
-  <button class="cartao g1" data-nome="O Mestre Mandou" data-url="mestre-mandou.html">
-    <span class="icone">👑</span><span class="nome">O Mestre Mandou</span>
-    <span class="descricao">Obedeça só o mestre!</span>
-  </button>
-  <button class="cartao g2" data-nome="Pega a Cor" data-url="pega-a-cor.html">
-    <span class="icone">🎨</span><span class="nome">Pega a Cor</span>
-    <span class="descricao">Corra e toque na cor!</span>
-  </button>
-  <button class="cartao g3" data-nome="Desafio do Corpo" data-url="desafio-do-corpo.html">
-    <span class="icone">🤸</span><span class="nome">Desafio do Corpo</span>
-    <span class="descricao">Mão no joelho, pula, gira!</span>
-  </button>
-  <button class="cartao g4" data-nome="Quiz Bíblico" data-url="quiz-biblico.html">
-    <span class="icone">📖</span><span class="nome">Quiz Bíblico</span>
-    <span class="descricao">Perguntas da Bíblia!</span>
-  </button>
-  <button class="cartao g5" data-nome="Mímica" data-url="mimica.html">
-    <span class="icone">🤫</span><span class="nome">Mímica</span>
-    <span class="descricao">Imite sem falar!</span>
-  </button>
-  <button class="cartao g6" data-nome="Memória de Cores" data-url="memoria.html">
-    <span class="icone">🧠</span><span class="nome">Memória de Cores</span>
-    <span class="descricao">Repita a sequência!</span>
-  </button>
-  <button class="cartao g7" data-nome="Estátua" data-url="estatua.html">
-    <span class="icone">🧊</span><span class="nome">Estátua</span>
-    <span class="descricao">A música parou? Congela!</span>
-  </button>
-  <button class="cartao g8" id="btnSom" data-nome="Som ligado" aria-pressed="true">
-    <span class="icone" id="iconeSom">🔊</span><span class="nome" id="nomeSom">Som: ligado</span>
-    <span class="descricao">Aperte OK para desligar</span>
-  </button>
-</main>
-
-<footer>🎮 Use as setinhas do controle remoto e aperte OK para brincar! 🎮</footer>
-
-<script>
-(function(){
-  "use strict";
-  var cartoes = Array.prototype.slice.call(document.querySelectorAll(".cartao"));
-  var btnSom = document.getElementById("btnSom");
-  var iconeSom = document.getElementById("iconeSom");
-  var nomeSom = document.getElementById("nomeSom");
-  var indice = 0, somLigado = true, jaInteragiu = false, abrindo = false;
-
-  /* ---------- fundo festivo ---------- */
-  var ceu = document.getElementById("ceu"), i, el;
-  for (i = 0; i < 42; i++) {
-    el = document.createElement("span"); el.className = "estrela"; el.textContent = "★";
-    el.style.left = (Math.random()*98) + "%"; el.style.top = (Math.random()*94) + "%";
-    el.style.fontSize = (12 + Math.random()*26) + "px";
-    el.style.animationDelay = (Math.random()*2.4) + "s";
-    ceu.appendChild(el);
-  }
-  var coresBolha = ["#ffe066","#7bf1a8","#6ee7ff","#ffb3d9","#ffffff"];
-  for (i = 0; i < 14; i++) {
-    el = document.createElement("span"); el.className = "bolha";
-    var tam = 26 + Math.random()*80;
-    el.style.width = el.style.height = tam + "px";
-    el.style.left = (Math.random()*96) + "%"; el.style.top = (88 + Math.random()*14) + "%";
-    el.style.background = coresBolha[i % coresBolha.length];
-    el.style.animationDuration = (13 + Math.random()*14) + "s";
-    el.style.animationDelay = (-Math.random()*16) + "s";
-    ceu.appendChild(el);
-  }
-
-  /* ---------- voz pt-BR ---------- */
-  function falar(texto) {
-    if (!somLigado || !("speechSynthesis" in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(texto);
-      u.lang = "pt-BR"; u.rate = 0.98; u.pitch = 1.12;
-      var vozes = window.speechSynthesis.getVoices() || [];
-      for (var j = 0; j < vozes.length; j++) {
-        if (/^pt[-_]BR/i.test(vozes[j].lang)) { u.voice = vozes[j]; break; }
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
       }
-      window.speechSynthesis.speak(u);
-    } catch (e) { /* sem voz na TV: segue só com texto */ }
-  }
+    })();
+  </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tv.css">
+</head>
 
-  /* ---------- sons sintetizados (Web Audio) ---------- */
-  var ctx = null, ganhoMusica = null, timerMusica = null, passoMusica = 0;
-  function garantirAudio() {
-    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return true; }
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return false;
-    try {
-      ctx = new AC();
-      ganhoMusica = ctx.createGain(); ganhoMusica.gain.value = 0.16;
-      ganhoMusica.connect(ctx.destination);
-      return true;
-    } catch (e) { return false; }
-  }
-  function tom(freq, quando, dur, tipo, vol, destino) {
-    if (!ctx) return;
-    var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + quando;
-    o.type = tipo || "sine"; o.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol || 0.18, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(destino || ctx.destination);
-    o.start(t); o.stop(t + dur + 0.05);
-  }
-  function somMover()    { if (somLigado && garantirAudio()) tom(660, 0, 0.12, "triangle", 0.16); }
-  function somConfirmar(){
-    if (!somLigado || !garantirAudio()) return;
-    [523.25, 659.25, 783.99, 1046.5].forEach(function(f, n){ tom(f, n*0.09, 0.28, "triangle", 0.2); });
-  }
-  /* musiquinha infantil em loop: melodia alegre + baixinho */
-  var MELODIA = [523.25,659.25,783.99,659.25, 880,783.99,659.25,587.33,
-                 523.25,659.25,783.99,1046.5, 880,783.99,659.25,0,
-                 698.46,880,1046.5,880, 783.99,659.25,587.33,659.25,
-                 523.25,587.33,659.25,587.33, 523.25,0,0,0];
-  var BAIXO   = [130.81,0,196,0, 174.61,0,196,0, 130.81,0,196,0, 174.61,0,196,0,
-                 146.83,0,220,0, 196,0,164.81,0, 130.81,0,196,0, 130.81,0,0,0];
-  function tocarPasso() {
-    if (!ctx || !somLigado) return;
-    var n = passoMusica % MELODIA.length;
-    if (MELODIA[n]) tom(MELODIA[n], 0, 0.34, "triangle", 0.5, ganhoMusica);
-    if (BAIXO[n])   tom(BAIXO[n],   0, 0.4,  "sine",     0.55, ganhoMusica);
-    passoMusica++;
-  }
-  function iniciarMusica() {
-    if (!somLigado || !garantirAudio() || timerMusica) return;
-    tocarPasso();
-    timerMusica = setInterval(tocarPasso, 300);
-  }
-  function pararMusica() {
-    if (timerMusica) { clearInterval(timerMusica); timerMusica = null; }
-  }
-
-  /* ---------- confetes ---------- */
-  function confetes() {
-    var cores = ["#ffe066","#7bf1a8","#6ee7ff","#ffb3d9","#ff8fa3","#c4b5fd"];
-    for (var k = 0; k < 46; k++) {
-      var c = document.createElement("span"); c.className = "confete";
-      c.style.left = (Math.random()*98) + "%";
-      c.style.width = (8 + Math.random()*9) + "px";
-      c.style.height = (12 + Math.random()*12) + "px";
-      c.style.background = cores[k % cores.length];
-      c.style.animationDuration = (1.1 + Math.random()*1.1) + "s";
-      document.body.appendChild(c);
-      (function(no){ setTimeout(function(){ no.remove(); }, 2400); })(c);
-    }
-  }
-
-  /* ---------- foco / navegação ---------- */
-  function colunas() { return window.innerWidth >= window.innerHeight ? 4 : 2; }
-  function focar(novo, falarNome) {
-    indice = (novo + cartoes.length) % cartoes.length;
-    cartoes.forEach(function(c, n){ c.classList.toggle("foco", n === indice); });
-    try { cartoes[indice].focus({ preventScroll: true }); } catch (e) { cartoes[indice].focus(); }
-    if (falarNome) falar(cartoes[indice].dataset.nome);
-  }
-  function mover(dx, dy, falarNome) {
-    var cols = colunas(), linhas = Math.ceil(cartoes.length / cols);
-    var col = indice % cols, lin = Math.floor(indice / cols);
-    col = (col + dx + cols) % cols;
-    lin = (lin + dy + linhas) % linhas;
-    var novo = Math.min(lin * cols + col, cartoes.length - 1);
-    somMover();
-    focar(novo, falarNome !== false);
-  }
-
-  function alternarSom() {
-    somLigado = !somLigado;
-    btnSom.setAttribute("aria-pressed", String(somLigado));
-    iconeSom.textContent = somLigado ? "🔊" : "🔇";
-    nomeSom.textContent = somLigado ? "Som: ligado" : "Som: desligado";
-    btnSom.dataset.nome = somLigado ? "Som ligado" : "Som desligado";
-    btnSom.querySelector(".descricao").textContent =
-      somLigado ? "Aperte OK para desligar" : "Aperte OK para ligar";
-    if (somLigado) { iniciarMusica(); somConfirmar(); falar("Som ligado!"); }
-    else {
-      pararMusica();
-      if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
-    }
-  }
-
-  function escolher() {
-    if (abrindo) return;
-    var cartao = cartoes[indice];
-    if (cartao === btnSom) { alternarSom(); return; }
-    abrindo = true;
-    somConfirmar(); confetes();
-    cartao.classList.add("escolhido");
-    falar("Você escolheu " + cartao.dataset.nome + "!");
-    setTimeout(function(){ window.location.href = cartao.dataset.url; }, 1250);
-  }
-
-  /* primeira interação: libera áudio/voz e dá as boas-vindas */
-  function primeiraInteracao() {
-    if (jaInteragiu) return false;
-    jaInteragiu = true;
-    garantirAudio(); iniciarMusica();
-    falar("Escolha um jogo com as setinhas e aperte OK!");
-    return true;
-  }
-
-  document.addEventListener("keydown", function(e) {
-    var tecla = e.key;
-    var eraPrimeira = primeiraInteracao();
-    switch (tecla) {
-      case "ArrowLeft":  e.preventDefault(); if (eraPrimeira) { somMover(); focar(indice - 1 < 0 ? cartoes.length - 1 : indice - 1, false); } else mover(-1, 0); break;
-      case "ArrowRight": e.preventDefault(); if (eraPrimeira) { somMover(); focar(indice + 1, false); } else mover(1, 0); break;
-      case "ArrowUp":    e.preventDefault(); mover(0, -1, !eraPrimeira); break;
-      case "ArrowDown":  e.preventDefault(); mover(0, 1, !eraPrimeira); break;
-      case "Enter": case " ": case "OK":
-        e.preventDefault(); escolher(); break;
-    }
-  });
-
-  cartoes.forEach(function(cartao, n) {
-    cartao.addEventListener("mouseenter", function() {
-      if (!jaInteragiu || abrindo || n === indice) return;
-      somMover(); focar(n, true);
-    });
-    cartao.addEventListener("click", function() {
-      primeiraInteracao();
-      indice = n;
-      cartoes.forEach(function(c, m){ c.classList.toggle("foco", m === indice); });
-      escolher();
-    });
-  });
-
-  if ("speechSynthesis" in window && window.speechSynthesis.onvoiceschanged !== undefined) {
-    window.speechSynthesis.onvoiceschanged = function(){ /* vozes carregadas */ };
-  }
-
-  focar(0, false);
-})();
-</script>
+<body data-pagina="menu">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-coroa" viewBox="0 0 24 24"><path d="M3 18h18M4 18L3 8l6 4 3-7 3 7 6-4-1 10z" fill="currentColor"/></symbol><symbol id="i-gota" viewBox="0 0 24 24"><path d="M12 3c3.5 4.2 6 7.6 6 10.5a6 6 0 1 1-12 0C6 10.6 8.5 7.2 12 3z" fill="currentColor"/></symbol><symbol id="i-corpo" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3" fill="currentColor"/><path d="M12 9v6M5 11l7-2 7 2M12 15l-4 6M12 15l4 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol><symbol id="i-musica" viewBox="0 0 24 24"><path d="M9 18V6l10-2v11" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor"/><circle cx="16.5" cy="15" r="2.8" fill="currentColor"/></symbol><symbol id="i-pata" viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5" ry="4" fill="currentColor"/><circle cx="5.5" cy="11" r="2.2" fill="currentColor"/><circle cx="9.5" cy="7.5" r="2.4" fill="currentColor"/><circle cx="14.5" cy="7.5" r="2.4" fill="currentColor"/><circle cx="18.5" cy="11" r="2.2" fill="currentColor"/></symbol><symbol id="i-bandeira" viewBox="0 0 24 24"><path d="M5 21V4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M5 4h13l-3.5 4L18 12H5z" fill="currentColor"/></symbol><symbol id="i-pergunta" viewBox="0 0 24 24"><path d="M9.5 9.5A2.8 2.8 0 1 1 12 12.5V15" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" fill="none"/><circle cx="12" cy="19" r="1.9" fill="currentColor"/></symbol><symbol id="i-livro" viewBox="0 0 24 24"><path d="M12 6c-2-1.6-4.8-2-8-2v14c3.2 0 6 .4 8 2 2-1.6 4.8-2 8-2V4c-3.2 0-6 .4-8 2z" fill="currentColor"/><path d="M12 6v14" stroke="#fff" stroke-width="1.8"/></symbol><symbol id="i-rosto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="8.8" cy="10" r="1.5" fill="currentColor"/><circle cx="15.2" cy="10" r="1.5" fill="currentColor"/><path d="M8 15q4 3.4 8 0" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></symbol><symbol id="i-memoria" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2" fill="currentColor" opacity=".55"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2" fill="currentColor" opacity=".55"/><rect x="13" y="13" width="7.5" height="7.5" rx="2" fill="currentColor"/></symbol><symbol id="i-vf" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol><symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="3" fill="none"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></symbol><symbol id="i-ritmo" viewBox="0 0 24 24"><rect x="4" y="10" width="3.4" height="9" rx="1.7" fill="currentColor"/><rect x="10.3" y="4" width="3.4" height="15" rx="1.7" fill="currentColor"/><rect x="16.6" y="8" width="3.4" height="11" rx="1.7" fill="currentColor"/></symbol><symbol id="i-espelho" viewBox="0 0 24 24"><ellipse cx="12" cy="10" rx="6.5" ry="8" fill="currentColor"/><path d="M12 18v3M8.5 21h7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol><symbol id="i-som" viewBox="0 0 24 24"><path d="M4 10v4h3.5L13 19V5L7.5 10z" fill="currentColor"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></symbol><symbol id="i-mao" viewBox="0 0 24 24"><path d="M7 12V6.5a1.8 1.8 0 0 1 3.6 0V5a1.8 1.8 0 0 1 3.6 0v1a1.8 1.8 0 0 1 3.4.8V12c0 5-2.6 9-6.6 9S5 17.6 4.2 13.6L3 9.8c-.3-1.4 1.6-2.2 2.6-1.1L7 10z" fill="currentColor"/></symbol><symbol id="i-batata" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="8.5" ry="6.5" fill="currentColor" transform="rotate(-18 12 13)"/><circle cx="9" cy="11" r="1.3" fill="#fff"/><circle cx="15" cy="14.5" r="1.3" fill="#fff"/><circle cx="12.5" cy="16.5" r="1" fill="#fff"/></symbol><symbol id="i-cesta" viewBox="0 0 24 24"><path d="M4 10h16l-2 10H6z" fill="currentColor"/><path d="M8 10a4 4 0 0 1 8 0" stroke="currentColor" stroke-width="2.4" fill="none"/></symbol><symbol id="i-balao" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z" fill="currentColor"/><circle cx="8.5" cy="10.5" r="1.4" fill="#fff"/><circle cx="12.5" cy="10.5" r="1.4" fill="#fff"/><circle cx="16.5" cy="10.5" r="1.4" fill="#fff"/></symbol><symbol id="i-seta" viewBox="0 0 24 24"><path d="M4 12h14M13 5l7 7-7 7" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol><symbol id="i-numero" viewBox="0 0 24 24"><text x="12" y="17.5" text-anchor="middle" font-size="13" font-weight="800" fill="currentColor" font-family="inherit">123</text></symbol><symbol id="i-sobe" viewBox="0 0 24 24"><path d="M8 20V7M4.5 10.5L8 7l3.5 3.5M16 4v13M12.5 13.5L16 17l3.5-3.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol><symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6L3.2 9.4l6.1-.8z" fill="currentColor"/></symbol></defs></svg>
+<header class="topo">
+  <div>
+    <h1>Escolha um <span class="destaque">jogo!</span></h1>
+    <p class="sub">Sem celular: só o controle da TV, as setas e o OK.</p>
+  </div>
+  <div class="espaco"></div>
+  <button type="button" class="btn fantasma" data-toggle="voz" aria-pressed="true">🗣️ Voz: ligada</button>
+  <button type="button" class="btn fantasma" data-toggle="som" aria-pressed="true">🎵 Som: ligado</button>
+</header>
+<div class="bandeiras" aria-hidden="true"></div>
+<section class="pagina ativa" aria-label="Jogos, página 1"><a class="cartao" style="--c:#ff9f1c" href="assets/mestre-mandou.html" data-leva-config="assets/mestre-mandou.html" data-nome="O Mestre Mandou" data-fala="O Mestre Mandou"><span class="icone"><svg aria-hidden="true"><use href="#i-coroa"/></svg></span><h2>O Mestre Mandou</h2><p>Só obedece se o mestre mandar!</p></a><a class="cartao" style="--c:#ff4d4d" href="assets/pega-a-cor.html" data-leva-config="assets/pega-a-cor.html" data-nome="Pega a Cor" data-fala="Pega a Cor"><span class="icone"><svg aria-hidden="true"><use href="#i-gota"/></svg></span><h2>Pega a Cor</h2><p>Corram e toquem na cor!</p></a><a class="cartao" style="--c:#2ec4e6" href="assets/desafio-do-corpo.html" data-leva-config="assets/desafio-do-corpo.html" data-nome="Desafio do Corpo" data-fala="Desafio do Corpo"><span class="icone"><svg aria-hidden="true"><use href="#i-corpo"/></svg></span><h2>Desafio do Corpo</h2><p>Mão no joelho, cotovelo no nariz…</p></a><a class="cartao" style="--c:#9b5de5" href="assets/estatua-musical.html" data-leva-config="assets/estatua-musical.html" data-nome="Estátua Musical" data-fala="Estátua Musical"><span class="icone"><svg aria-hidden="true"><use href="#i-musica"/></svg></span><h2>Estátua Musical</h2><p>Dancem… e congelem!</p></a><a class="cartao" style="--c:#3ecf6e" href="assets/imite-o-animal.html" data-leva-config="assets/imite-o-animal.html" data-nome="Imite o Animal" data-fala="Imite o Animal"><span class="icone"><svg aria-hidden="true"><use href="#i-pata"/></svg></span><h2>Imite o Animal</h2><p>Quem faz o melhor sapo?</p></a><a class="cartao" style="--c:#4361ee" href="assets/corrida-de-comandos.html" data-leva-config="assets/corrida-de-comandos.html" data-nome="Corrida de Comandos" data-fala="Corrida de Comandos"><span class="icone"><svg aria-hidden="true"><use href="#i-bandeira"/></svg></span><h2>Corrida de Comandos</h2><p>Comandos cada vez mais rápidos!</p></a></section><section class="pagina" aria-label="Jogos, página 2"><a class="cartao" style="--c:#ff5d8f" href="assets/quiz-divertido.html" data-leva-config="assets/quiz-divertido.html" data-nome="Quiz Divertido" data-fala="Quiz Divertido"><span class="icone"><svg aria-hidden="true"><use href="#i-pergunta"/></svg></span><h2>Quiz Divertido</h2><p>Gritem a resposta certa!</p></a><a class="cartao" style="--c:#ffb703" href="assets/quiz-da-biblia.html" data-leva-config="assets/quiz-da-biblia.html" data-nome="Quiz da Bíblia" data-fala="Quiz da Bíblia"><span class="icone"><svg aria-hidden="true"><use href="#i-livro"/></svg></span><h2>Quiz da Bíblia</h2><p>Histórias da Bíblia para crianças</p></a><a class="cartao" style="--c:#fb8500" href="assets/mimica-maluca.html" data-leva-config="assets/mimica-maluca.html" data-nome="Mímica Maluca" data-fala="Mímica Maluca"><span class="icone"><svg aria-hidden="true"><use href="#i-rosto"/></svg></span><h2>Mímica Maluca</h2><p>Imite sem falar nadinha!</p></a><a class="cartao" style="--c:#4361ee" href="assets/memoria-das-cores.html" data-leva-config="assets/memoria-das-cores.html" data-nome="Memória das Cores" data-fala="Memória das Cores"><span class="icone"><svg aria-hidden="true"><use href="#i-memoria"/></svg></span><h2>Memória das Cores</h2><p>Guardem a sequência na cabeça!</p></a><a class="cartao" style="--c:#2fbf71" href="assets/verdadeiro-ou-falso.html" data-leva-config="assets/verdadeiro-ou-falso.html" data-nome="Verdadeiro ou Falso" data-fala="Verdadeiro ou Falso"><span class="icone"><svg aria-hidden="true"><use href="#i-vf"/></svg></span><h2>Verdadeiro ou Falso</h2><p>Verdadeiro pula, falso agacha!</p></a><a class="cartao" style="--c:#ff5d8f" href="assets/complete-a-cantiga.html" data-leva-config="assets/complete-a-cantiga.html" data-nome="Complete a Cantiga" data-fala="Complete a Cantiga"><span class="icone"><svg aria-hidden="true"><use href="#i-musica"/></svg></span><h2>Complete a Cantiga</h2><p>Cantem a parte que falta!</p></a></section><section class="pagina" aria-label="Jogos, página 3"><a class="cartao" style="--c:#fb8500" href="assets/caca-ao-tesouro.html" data-leva-config="assets/caca-ao-tesouro.html" data-nome="Caça ao Tesouro" data-fala="Caça ao Tesouro"><span class="icone"><svg aria-hidden="true"><use href="#i-lupa"/></svg></span><h2>Caça ao Tesouro</h2><p>Procurem pela casa toda!</p></a><a class="cartao" style="--c:#9b5de5" href="assets/siga-o-ritmo.html" data-leva-config="assets/siga-o-ritmo.html" data-nome="Siga o Ritmo" data-fala="Siga o Ritmo"><span class="icone"><svg aria-hidden="true"><use href="#i-ritmo"/></svg></span><h2>Siga o Ritmo</h2><p>Palmas igualzinho à TV!</p></a><a class="cartao" style="--c:#2ec4e6" href="assets/espelho-espelho-meu.html" data-leva-config="assets/espelho-espelho-meu.html" data-nome="Espelho, Espelho Meu" data-fala="Espelho, Espelho Meu"><span class="icone"><svg aria-hidden="true"><use href="#i-espelho"/></svg></span><h2>Espelho, Espelho Meu</h2><p>Imitem bem devagarinho…</p></a><a class="cartao" style="--c:#4361ee" href="assets/adivinhe-o-som.html" data-leva-config="assets/adivinhe-o-som.html" data-nome="Adivinhe o Som" data-fala="Adivinhe o Som"><span class="icone"><svg aria-hidden="true"><use href="#i-som"/></svg></span><h2>Adivinhe o Som</h2><p>Que som é esse?</p></a><a class="cartao" style="--c:#ff9f1c" href="assets/pedra-papel-tesoura.html" data-leva-config="assets/pedra-papel-tesoura.html" data-nome="Pedra, Papel e Tesoura" data-fala="Pedra, Papel e Tesoura"><span class="icone"><svg aria-hidden="true"><use href="#i-mao"/></svg></span><h2>Pedra, Papel e Tesoura</h2><p>Com o corpo inteiro!</p></a><a class="cartao" style="--c:#e07b00" href="assets/batata-quente.html" data-leva-config="assets/batata-quente.html" data-nome="Batata Quente" data-fala="Batata Quente"><span class="icone"><svg aria-hidden="true"><use href="#i-batata"/></svg></span><h2>Batata Quente</h2><p>Passem a almofada rapidinho!</p></a></section><section class="pagina" aria-label="Jogos, página 4"><a class="cartao" style="--c:#3ecf6e" href="assets/fui-a-feira.html" data-leva-config="assets/fui-a-feira.html" data-nome="Fui à Feira" data-fala="Fui à Feira"><span class="icone"><svg aria-hidden="true"><use href="#i-cesta"/></svg></span><h2>Fui à Feira</h2><p>Quem lembra da lista inteira?</p></a><a class="cartao" style="--c:#ff5d8f" href="assets/rima-maluca.html" data-leva-config="assets/rima-maluca.html" data-nome="Rima Maluca" data-fala="Rima Maluca"><span class="icone"><svg aria-hidden="true"><use href="#i-balao"/></svg></span><h2>Rima Maluca</h2><p>Que palavra rima?</p></a><a class="cartao" style="--c:#2ec4e6" href="assets/siga-a-seta.html" data-leva-config="assets/siga-a-seta.html" data-nome="Siga a Seta" data-fala="Siga a Seta"><span class="icone"><svg aria-hidden="true"><use href="#i-seta"/></svg></span><h2>Siga a Seta</h2><p>Apontem para o lado certo!</p></a><a class="cartao" style="--c:#9b5de5" href="assets/numero-maluco.html" data-leva-config="assets/numero-maluco.html" data-nome="Número Maluco" data-fala="Número Maluco"><span class="icone"><svg aria-hidden="true"><use href="#i-numero"/></svg></span><h2>Número Maluco</h2><p>Pulem o número de vezes!</p></a><a class="cartao" style="--c:#fb8500" href="assets/em-pe-agachado.html" data-leva-config="assets/em-pe-agachado.html" data-nome="Em Pé, Agachado!" data-fala="Em Pé, Agachado!"><span class="icone"><svg aria-hidden="true"><use href="#i-sobe"/></svg></span><h2>Em Pé, Agachado!</h2><p>Não confundam os comandos!</p></a><a class="cartao" style="--c:#ffb703" href="assets/historia-maluca.html" data-leva-config="assets/historia-maluca.html" data-nome="História Maluca" data-fala="História Maluca"><span class="icone"><svg aria-hidden="true"><use href="#i-estrela"/></svg></span><h2>História Maluca</h2><p>Cada um continua um pedacinho!</p></a></section>
+<footer class="rodape-menu">
+  <button type="button" class="btn fantasma" id="btn-anterior" data-fala="Jogos anteriores">◀ Anteriores</button>
+  <div class="pontos" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+  <span class="dica" id="rotulo-pagina">Página 1 de 4</span>
+  <span class="dica">Setas <b>◀ ▶ ▲ ▼</b> + <b>OK</b></span>
+  <button type="button" class="btn fantasma" id="btn-proxima" data-fala="Mais jogos">Mais jogos ▶</button>
+</footer>
+<div class="escolheu" id="escolheu" role="status">
+  <div>
+    <div class="icone" id="escolheu-icone"></div>
+    <p>Você escolheu</p>
+    <h2 id="escolheu-nome"></h2>
+  </div>
+</div>
+<script src="assets/tv.js"></script>
 </body>
 </html>

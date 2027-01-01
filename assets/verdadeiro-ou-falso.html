@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Verdadeiro ou Falso — Jogos na TV</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tv.css">
+</head>
+
+<body data-pagina="jogo">
+<header class="topo">
+  <a class="btn fantasma" href="../" data-leva-config="../" data-voltar-menu data-fala="Voltar para os jogos">◀ Jogos</a>
+  <h1 id="titulo-jogo" style="color:#2fbf71">Verdadeiro ou Falso</h1>
+  <div class="espaco"></div>
+  <button type="button" class="btn fantasma" data-toggle="voz" aria-pressed="true">🗣️ Voz: ligada</button>
+  <button type="button" class="btn fantasma" data-toggle="som" aria-pressed="true">🎵 Som: ligado</button>
+</header>
+<main class="palco" id="palco">
+  <noscript><ol class="passos"><li>A TV vai falar uma frase.</li><li>Se for verdade, pulem bem alto! Se for mentira, agachem!</li><li>O adulto aperta o que a maioria fez.</li></ol></noscript>
+</main>
+<nav class="controles" id="controles" aria-label="Controles do jogo"></nav>
+<script>window.GAME = {"nome": "Verdadeiro ou Falso", "cor": "#2fbf71", "anim": "agachar", "tipo": "vf", "passos": ["A TV vai falar uma frase.", "Se for verdade, pulem bem alto! Se for mentira, agachem!", "O adulto aperta o que a maioria fez."], "itens": [{"t": "O céu é azul.", "v": true, "explica": "Verdade! O céu é azul num dia de sol."}, {"t": "Peixe vive fora da água.", "v": false, "explica": "Falso! Peixe precisa da água para viver."}, {"t": "A banana é amarela.", "v": true, "explica": "Verdade! Banana madura é amarelinha."}, {"t": "Temos três olhos.", "v": false, "explica": "Falso! Temos dois olhos."}, {"t": "O cachorro faz au, au.", "v": true, "explica": "Verdade! Au, au!"}, {"t": "A lua aparece de dia e o sol à noite.", "v": false, "explica": "Falso! É o contrário: sol de dia, lua à noite."}, {"t": "Água mata a sede.", "v": true, "explica": "Verdade! Beber água faz muito bem."}, {"t": "O elefante é menor que um rato.", "v": false, "explica": "Falso! O elefante é bem grandão."}, {"t": "Dormir ajuda a crescer e descansar.", "v": true, "explica": "Verdade! Dormir bem faz crescer forte."}, {"t": "A galinha põe ovos.", "v": true, "explica": "Verdade! A galinha põe ovinhos."}, {"t": "Gelo é bem quentinho.", "v": false, "explica": "Falso! Gelo é bem gelado."}, {"t": "Escovar os dentes deixa o sorriso bonito.", "v": true, "explica": "Verdade! E protege os dentinhos."}, {"t": "O sapo tem asas e voa.", "v": false, "explica": "Falso! Sapo pula, mas não voa."}, {"t": "Jesus ama as criancinhas.", "v": true, "explica": "Verdade! Jesus ama muito cada criança."}, {"t": "A formiga é maior que o cavalo.", "v": false, "explica": "Falso! A formiga é bem pequenininha."}, {"t": "O arco-íris tem muitas cores.", "v": true, "explica": "Verdade! São sete cores lindas."}]};</script>
+<script src="tv.js"></script>
+</body>
+</html>
