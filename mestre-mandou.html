@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O Mestre Mandou — Jogos na TV</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:"Comic Sans MS","Chalkboard SE","Arial Rounded MT Bold",Arial,sans-serif;
+    background:linear-gradient(160deg,#0b5394 0%,#1a9e54 55%,#f7b731 130%);
+    color:#fff;text-align:center;user-select:none;-webkit-user-select:none;
+  }
+  .tela{height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 4vw;gap:2.2vh}
+  .oculta{display:none!important}
+
+  h1{font-size:10.5vh;line-height:1.05;text-shadow:0 .7vh 0 rgba(0,0,0,.35),0 1.4vh 3vh rgba(0,0,0,.45)}
+  h1 .amarelo{color:#ffe93d}
+  .instrucoes{font-size:3.7vh;line-height:1.35;max-width:90vw;background:rgba(0,0,0,.30);
+    border:.5vh solid rgba(255,255,255,.55);border-radius:3vh;padding:2.2vh 3.5vw}
+  .instrucoes b{color:#ffe93d}
+  .instrucoes .nao{color:#ff9d9d}
+
+  /* demonstração: o mestre fala, as crianças pulam ou param */
+  .demo{display:flex;align-items:flex-end;gap:3vw;height:23vh}
+  .personagem{font-size:16vh;line-height:1;filter:drop-shadow(0 1.2vh 1vh rgba(0,0,0,.4))}
+  .mestre{animation:acena 2s ease-in-out infinite}
+  @keyframes acena{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-1vh)}}
+  .crianca{animation:pulaPara 5s ease-in-out infinite}
+  .crianca.c2{animation-delay:.18s}
+  @keyframes pulaPara{
+    0%,45%{transform:translateY(0)}
+    10%,30%{transform:translateY(-5vh)}
+    20%,40%{transform:translateY(0)}
+    55%,92%{transform:translateY(0) rotate(3deg);filter:grayscale(.6) drop-shadow(0 0 2.5vh #ff9d9d)}
+    100%{transform:translateY(0)}
+  }
+  .balao{background:#fff;color:#123;border-radius:3vh;padding:1.6vh 3vw;font-size:4vh;font-weight:bold;
+    max-width:52vw;box-shadow:0 1vh 2.5vh rgba(0,0,0,.35);position:relative;min-height:11vh;
+    display:flex;align-items:center;justify-content:center}
+  .balao .frase{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:1vh 2vw}
+  .balao .f1{animation:frase1 5s linear infinite}
+  .balao .f2{animation:frase2 5s linear infinite;opacity:0}
+  @keyframes frase1{0%,48%{opacity:1}52%,96%{opacity:0}100%{opacity:1}}
+  @keyframes frase2{0%,48%{opacity:0}52%,96%{opacity:1}100%{opacity:0}}
+
+  .botoes{display:flex;gap:2vw;flex-wrap:wrap;justify-content:center;align-items:center}
+  .btn{
+    font-family:inherit;font-weight:bold;color:#123;background:#fff;border:.6vh solid transparent;
+    border-radius:999px;padding:2vh 3.4vw;font-size:3.8vh;cursor:pointer;
+    box-shadow:0 .8vh 0 rgba(0,0,0,.35);transition:transform .12s;
+  }
+  .btn.principal{background:#ffe93d;font-size:4.6vh;padding:2.4vh 4.5vw}
+  .btn.foco,.btn:focus{
+    outline:none;border-color:#ff2e88;transform:scale(1.12);
+    box-shadow:0 0 0 1vh #ffe93d,0 1.2vh 3vh rgba(0,0,0,.5);
+  }
+
+  /* tela do jogo */
+  .rodada{font-size:3.6vh;font-weight:bold;background:rgba(0,0,0,.30);border-radius:999px;padding:1vh 3vw}
+  .contagem{font-size:34vh;line-height:1;font-weight:bold;color:#ffe93d;
+    text-shadow:0 1.2vh 0 rgba(0,0,0,.4),0 2vh 5vh rgba(0,0,0,.5);animation:zoom .7s ease-out}
+  @keyframes zoom{0%{transform:scale(.4);opacity:.3}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+  .comando{
+    font-size:9.5vh;line-height:1.15;font-weight:bold;max-width:94vw;min-height:34vh;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.30);border:.6vh solid rgba(255,255,255,.6);border-radius:4vh;padding:3vh 4vw;
+    text-shadow:0 .5vh 0 rgba(0,0,0,.4);
+  }
+  .comando.entra{animation:entra .45s ease-out}
+  @keyframes entra{0%{transform:scale(.7) rotate(-2deg);opacity:0}70%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+  .recado{font-size:4.4vh;font-weight:bold;min-height:6vh;color:#ffe93d;text-shadow:0 .4vh 0 rgba(0,0,0,.4)}
+  .confete{position:fixed;top:-4vh;font-size:4.5vh;pointer-events:none;animation:cai 2.4s linear forwards;z-index:50}
+  @keyframes cai{to{transform:translateY(112vh) rotate(540deg);opacity:.2}}
+</style>
+</head>
+<body>
+
+<!-- TELA INICIAL -->
+<section id="tela-inicio" class="tela">
+  <h1>👑 O <span class="amarelo">MESTRE</span> MANDOU</h1>
+  <div class="demo" aria-hidden="true">
+    <div class="personagem mestre">🧑‍🏫</div>
+    <div class="balao">
+      <span class="frase f1">“O mestre mandou: pulem!” ✅</span>
+      <span class="frase f2">“Pulem!” 🚫</span>
+    </div>
+    <div class="personagem crianca">🧒</div>
+    <div class="personagem crianca c2">👧</div>
+  </div>
+  <p class="instrucoes">
+    Escutem bem! 👂 Se o comando começar com <b>“O mestre mandou...”</b>, todo mundo faz! 🎉<br>
+    Se <span class="nao"><b>não</b></span> começar, <b>ninguém se mexe</b> — quem fizer, perde a rodada! 😅
+  </p>
+  <div class="botoes">
+    <button class="btn principal" id="btn-comecar">▶ Começar</button>
+    <button class="btn" id="btn-ouvir">🔊 Ouvir instruções</button>
+    <button class="btn btn-som">🔊 Som: ligado</button>
+    <button class="btn" data-voltar>⬅ Menu</button>
+  </div>
+</section>
+
+<!-- TELA DO JOGO -->
+<section id="tela-jogo" class="tela oculta">
+  <div class="rodada" id="rodada">Rodada 1</div>
+  <div class="contagem oculta" id="contagem">3</div>
+  <div class="comando oculta" id="comando"></div>
+  <div class="recado" id="recado"></div>
+  <div class="botoes">
+    <button class="btn principal" id="btn-proximo">⏭ Próximo comando</button>
+    <button class="btn" id="btn-repetir">🔁 Repetir</button>
+    <button class="btn" id="btn-acertou">👏 Todo mundo acertou!</button>
+    <button class="btn" id="btn-pegadinha">😅 Caiu na pegadinha!</button>
+    <button class="btn btn-som">🔊 Som: ligado</button>
+    <button class="btn" data-voltar>⬅ Menu</button>
+  </div>
+</section>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+
+/* ---------- comandos (48, seguros e variados) ---------- */
+var COMANDOS=[
+ "pule bem alto!","gire uma vez!","bata palmas três vezes!","toque o nariz com o dedo!",
+ "levante as mãos para o céu!","imite um leão rugindo!","pule num pé só!",
+ "toque os joelhos com as mãos!","faça cara de peixinho!","ande como um robô!",
+ "bata os pés no chão!","abra os braços bem grandes!","imite um sapinho pulando!",
+ "toque as orelhas com as mãos!","gire para o outro lado!","faça um coração com as mãos!",
+ "imite um passarinho voando!","agache e levante!","diga “aleluia!” bem alto!",
+ "toque a cabeça com as duas mãos!","imite um elefante com a tromba!","pule para frente!",
+ "pule para trás!","balance os braços como uma árvore no vento!","faça pose de super-herói!",
+ "toque os ombros com as mãos!","imite uma galinha ciscando!","dê dois pulinhos!",
+ "levante um joelho de cada vez!","faça uma careta engraçada!","imite um macaco se coçando!",
+ "bata palma acima da cabeça!","toque o cotovelo no joelho contrário!",
+ "ande na pontinha dos pés!","imite um trem fazendo “piuí”!","abra e feche as mãos rapidinho!",
+ "toque as bochechas com os dedos!","gire os braços como um moinho!",
+ "imite um coelhinho com as orelhas!","fique na pose de uma estrela!",
+ "dê um abraço em você mesmo!","imite um cachorrinho abanando o rabinho!",
+ "levante as mãos e balance os dedos!","toque o chão com as mãos!",
+ "imite uma borboleta voando!","faça “joinha” com as duas mãos!",
+ "pule e bata palma no ar!","agradeça a Deus com as mãos juntas!"
+];
+var baralho=[],ultimo=-1,rodada=0,pegadinhasSeguidas=0,comandoAtual="",falando=false,contando=false;
+function embaralhar(){
+  baralho=COMANDOS.map(function(_,i){return i});
+  for(var i=baralho.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=baralho[i];baralho[i]=baralho[j];baralho[j]=t}
+  if(baralho[0]===ultimo&&baralho.length>1){var u=baralho[0];baralho[0]=baralho[1];baralho[1]=u}
+}
+embaralhar();
+
+/* ---------- som: efeitos + musiquinha (Web Audio, sem arquivos) ---------- */
+var somLigado=true,ctx=null,musicaGain=null,musicaTimer=null,notaIdx=0;
+var MELODIA=[523,587,659,784,659,587,523,587,659,659,587,587,523,0,392,0,
+             523,587,659,784,880,784,659,587,523,587,659,587,523,0,0,0];
+function audio(){
+  if(!ctx){
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return null;
+    ctx=new AC();
+    musicaGain=ctx.createGain();musicaGain.gain.value=0.045;musicaGain.connect(ctx.destination);
+  }
+  if(ctx.state==="suspended")ctx.resume();
+  return ctx;
+}
+function tom(freq,dur,vol,tipo,quando,destino){
+  if(!somLigado||!audio())return;
+  var t=ctx.currentTime+(quando||0),o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=tipo||"sine";o.frequency.value=freq;
+  g.gain.setValueAtTime(vol||0.15,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g);g.connect(destino||ctx.destination);
+  o.start(t);o.stop(t+dur+0.05);
+}
+function somClique(){tom(700,0.08,0.10,"triangle")}
+function somOk(){tom(880,0.12,0.14,"triangle");tom(1175,0.18,0.14,"triangle",0.09)}
+function somBipe(final){tom(final?1047:659,final?0.35:0.16,0.16,"square")}
+function somFanfarra(){[523,659,784,1047].forEach(function(f,i){tom(f,0.32,0.16,"triangle",i*0.13)})}
+function somPegadinha(){[784,740,698,622].forEach(function(f,i){tom(f,0.22,0.13,"sawtooth",i*0.16)})}
+function tocarMusica(){
+  if(musicaTimer||!somLigado||!audio())return;
+  musicaTimer=setInterval(function(){
+    if(!somLigado)return;
+    var f=MELODIA[notaIdx%MELODIA.length];notaIdx++;
+    if(f)tom(f,0.34,0.5,"triangle",0,musicaGain);
+    if(notaIdx%2===0)tom(262,0.3,0.22,"sine",0,musicaGain);
+  },360);
+}
+function pararMusica(){if(musicaTimer){clearInterval(musicaTimer);musicaTimer=null}}
+function abaixarMusica(baixo){
+  if(musicaGain&&ctx)musicaGain.gain.linearRampToValueAtTime(baixo?0.012:0.045,ctx.currentTime+0.2);
+}
+
+/* ---------- voz pt-BR ---------- */
+function fala(texto){
+  if(!somLigado||!("speechSynthesis" in window))return;
+  try{
+    speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(texto);
+    u.lang="pt-BR";u.rate=0.95;u.pitch=1.1;
+    var vozes=speechSynthesis.getVoices()||[];
+    for(var i=0;i<vozes.length;i++){if(/^pt/i.test(vozes[i].lang)){u.voice=vozes[i];break}}
+    u.onstart=function(){falando=true;abaixarMusica(true)};
+    u.onend=u.onerror=function(){falando=false;abaixarMusica(false)};
+    speechSynthesis.speak(u);
+  }catch(e){/* sem voz: segue só com texto */}
+}
+if("speechSynthesis" in window){try{speechSynthesis.getVoices()}catch(e){}}
+
+/* ---------- navegação por setas + OK ---------- */
+var focado=null;
+function botoesVisiveis(){
+  return Array.prototype.filter.call(document.querySelectorAll(".btn"),function(b){
+    return b.offsetParent!==null;
+  });
+}
+function focar(btn,falarNome){
+  if(!btn)return;
+  botoesVisiveis().forEach(function(b){b.classList.remove("foco")});
+  focado=btn;btn.classList.add("foco");
+  try{btn.focus({preventScroll:true})}catch(e){btn.focus()}
+  if(falarNome&&!contando)fala(btn.textContent.replace(/[^\p{L}\p{N} !:]/gu,"").trim());
+}
+function mover(dir){
+  var lista=botoesVisiveis();if(!lista.length)return;
+  var i=lista.indexOf(focado);
+  if(i<0)i=0;else i=(i+dir+lista.length)%lista.length;
+  somClique();focar(lista[i],true);
+}
+document.addEventListener("keydown",function(e){
+  var k=e.keyCode||e.which;
+  audio();tocarMusica();
+  if(k===37||k===38){e.preventDefault();mover(-1)}            /* esquerda / cima */
+  else if(k===39||k===40){e.preventDefault();mover(1)}        /* direita / baixo */
+  else if(k===13||k===32){e.preventDefault();if(focado)focado.click()} /* OK / espaço */
+  else if(k===27||k===8||k===461||k===10009){e.preventDefault();voltar()} /* voltar */
+});
+document.addEventListener("click",function(){audio();tocarMusica()});
+Array.prototype.forEach.call(document.querySelectorAll(".btn"),function(b){
+  b.addEventListener("mouseenter",function(){focar(b,false)});
+});
+function voltar(){window.location.href="index.html"}
+Array.prototype.forEach.call(document.querySelectorAll("[data-voltar]"),function(b){
+  b.addEventListener("click",function(){somOk();voltar()});
+});
+
+/* ---------- ligar/desligar som ---------- */
+Array.prototype.forEach.call(document.querySelectorAll(".btn-som"),function(b){
+  b.addEventListener("click",function(){
+    somLigado=!somLigado;
+    Array.prototype.forEach.call(document.querySelectorAll(".btn-som"),function(x){
+      x.textContent=somLigado?"🔊 Som: ligado":"🔇 Som: desligado";
+    });
+    if(somLigado){audio();tocarMusica();somOk();fala("Som ligado!")}
+    else{pararMusica();if("speechSynthesis" in window)try{speechSynthesis.cancel()}catch(e){}}
+  });
+});
+
+/* ---------- fluxo do jogo ---------- */
+function confetes(){
+  var emojis=["🎉","⭐","🎈","✨","🏆"];
+  for(var i=0;i<24;i++){
+    var s=document.createElement("span");s.className="confete";
+    s.textContent=emojis[i%emojis.length];
+    s.style.left=(Math.random()*96)+"vw";
+    s.style.animationDelay=(Math.random()*0.7)+"s";
+    document.body.appendChild(s);
+    (function(el){setTimeout(function(){el.remove()},3400)})(s);
+  }
+}
+function sortearComando(){
+  if(!baralho.length)embaralhar();
+  var idx=baralho.pop();ultimo=idx;
+  /* ~35% de pegadinha, no máximo 2 seguidas; a 1ª rodada sempre vale */
+  var pegadinha=rodada>1&&pegadinhasSeguidas<2&&Math.random()<0.35;
+  pegadinhasSeguidas=pegadinha?pegadinhasSeguidas+1:0;
+  var acao=COMANDOS[idx];
+  comandoAtual=pegadinha?acao.charAt(0).toUpperCase()+acao.slice(1):"O mestre mandou: "+acao;
+  return comandoAtual;
+}
+function mostrarComando(){
+  var el=$("comando");
+  el.textContent=comandoAtual;
+  el.classList.remove("oculta","entra");void el.offsetWidth;el.classList.add("entra");
+  somOk();fala(comandoAtual);
+}
+function novaRodada(){
+  if(contando)return;
+  contando=true;rodada++;
+  $("rodada").textContent="Rodada "+rodada;
+  $("recado").textContent="Preparem-se... escutem bem! 👂";
+  $("comando").classList.add("oculta");
+  var cont=$("contagem");cont.classList.remove("oculta");
+  var n=3;
+  (function passo(){
+    if(n>0){
+      cont.textContent=n;
+      cont.classList.remove("contagem");void cont.offsetWidth;cont.classList.add("contagem");
+      somBipe(false);fala(String(n));
+      n--;setTimeout(passo,850);
+    }else{
+      cont.textContent="VAI!";
+      cont.classList.remove("contagem");void cont.offsetWidth;cont.classList.add("contagem");
+      somBipe(true);
+      setTimeout(function(){
+        cont.classList.add("oculta");contando=false;
+        $("recado").textContent="";
+        sortearComando();mostrarComando();
+        focar($("btn-proximo"),false);
+      },650);
+    }
+  })();
+}
+function instrucoes(){
+  fala("O mestre mandou! Escutem bem: se o comando começar com “o mestre mandou”, todo mundo faz. "+
+       "Se não começar, ninguém se mexe. Quem fizer, perde a rodada!");
+}
+$("btn-ouvir").addEventListener("click",function(){audio();tocarMusica();instrucoes()});
+$("btn-comecar").addEventListener("click",function(){
+  audio();tocarMusica();somFanfarra();
+  fala("Você escolheu: O mestre mandou!");
+  $("tela-inicio").classList.add("oculta");
+  $("tela-jogo").classList.remove("oculta");
+  focar($("btn-proximo"),false);
+  setTimeout(novaRodada,1400);
+});
+$("btn-proximo").addEventListener("click",novaRodada);
+$("btn-repetir").addEventListener("click",function(){
+  if(comandoAtual&&!contando){somClique();fala(comandoAtual)}
+});
+$("btn-acertou").addEventListener("click",function(){
+  somFanfarra();confetes();
+  $("recado").textContent="👏 Muito bem, todo mundo acertou!";
+  fala("Muito bem! Todo mundo acertou!");
+});
+$("btn-pegadinha").addEventListener("click",function(){
+  somPegadinha();
+  $("recado").textContent="😅 Opa! Alguém caiu na pegadinha!";
+  fala("Opa! Alguém caiu na pegadinha! Não tem problema, vamos para a próxima!");
+});
+
+focar($("btn-comecar"),false);
+})();
+</script>
+</body>
+</html>
